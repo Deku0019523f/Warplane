@@ -1,0 +1,5 @@
+Vaisseaux (spaceships01/02) et stations (spacestations) : Viktor Hahn — CC-BY 4.0 (attribution obligatoire).
+Skyboxes PSX (sampler) : usage en jeu autorisé, redistribution comme assets interdite.
+Modèles convertis en GLB par tools/convert_space.py.
+Ciels AllSkyFree (MoonBurst, EpicBlueSunset), tires du projet Godot Infinite Ocean : licence non precisee dans l'archive, a verifier avant toute publication.
+Texture d'eau psx_water.jpg : depot PSX-Ocean-Surface (Godot), licence non precisee, a verifier.
