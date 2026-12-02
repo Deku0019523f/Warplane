@@ -26,6 +26,7 @@ export class World {
   constructor(opts = {}) {
     this.seed = opts.seed ?? ((Math.random() * 1e9) | 0);
     this.jetId = opts.jet || 'mig23';
+    this.mode = opts.mode || 'mission'; // 'mission' (chronométrée) ou 'free' (vol libre : cibles inoffensives, sans limite de temps)
     this.settings = Object.assign({ assist: true }, opts.settings || {});
     this.score = 0;
     this.level = 1;
@@ -104,7 +105,7 @@ export class World {
       }
       return [Math.cos(rng() * 6) * maxD, Math.sin(rng() * 6) * maxD];
     };
-    const nFrig = Math.min(7, 2 + L), nBat = (L >= 2 ? 1 : 0) + (L >= 5 ? 1 : 0), nJet = Math.min(6, 1 + Math.ceil(L * 0.8));
+    const nFrig = Math.min(7, 2 + L), nBat = (L >= 2 ? 1 : 0) + (L >= 5 ? 1 : 0), nJet = this.mode === 'free' ? 0 : Math.min(6, 1 + Math.ceil(L * 0.8));
     for (let i = 0; i < nFrig; i++) { const [x, z] = place(2600, 9500); this.makeStatic('frigate', x, z, rng() * 6.28); }
     for (let i = 0; i < nBat; i++) { const [x, z] = place(3500, 10000); this.makeStatic('battleship', x, z, rng() * 6.28); }
     for (let i = 0; i < 2; i++) { const [x, z] = place(2500, 8500); this.makeStatic('platform', x, z, 0); }
@@ -113,7 +114,7 @@ export class World {
       this.makeJet(Math.cos(a) * d, 600 + rng() * 800, Math.sin(a) * d, rng() * 6.28);
     }
     // Bases sur les îles
-    let samLeft = Math.min(L - 1, 3);
+    let samLeft = this.mode === 'free' ? 0 : Math.min(L - 1, 3);
     for (const il of this.islands) {
       if (!il.base) continue;
       const nh = 2 + Math.floor(L / 3);
@@ -379,7 +380,7 @@ export class World {
     let dy = wantYaw - e.aimYaw; while (dy > Math.PI) dy -= 6.283; while (dy < -Math.PI) dy += 6.283;
     e.aimYaw += clamp(dy, -3 * dt, 3 * dt);
     e.aimPitch += clamp(wantPit - e.aimPitch, -2 * dt, 2 * dt);
-    if (d > range || pl.pos.y > 4200) return;
+    if (d > range || pl.pos.y > 4200 || this.mode === 'free') return;
     e.fireCd -= dt;
     if (e.burst > 0) {
       e.burstT -= dt;
@@ -566,11 +567,11 @@ export class World {
 
   stepMission(dt) {
     if (this.state === 'play') {
-      this.timeLeft -= dt;
+      if (this.mode !== 'free') this.timeLeft -= dt;
       if (this.timeLeft <= 0) { this.timeLeft = 0; this.die('Temps écoulé'); }
       else if (this.targetsLeft === 0) {
         this.state = 'clear'; this.clearT = 0;
-        const bonus = Math.floor(this.timeLeft) * 2;
+        const bonus = this.mode === 'free' ? 0 : Math.floor(this.timeLeft) * 2;
         this.score += bonus;
         this.events.push({ t: 'clear', bonus, level: this.level });
       }
