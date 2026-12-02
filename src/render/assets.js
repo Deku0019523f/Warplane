@@ -1,0 +1,194 @@
+// Chargement des modèles fournis : MiG-23 (binaire converti), FSW-1 Corvid (GLB), bombe GBU-12 (glTF), canon HPJ (binaire converti).
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildEnemyJet } from './proc.js';
+
+const BASE = new URL('../../assets/', import.meta.url).href;
+const texLoader = new THREE.TextureLoader();
+
+function loadTex(url, srgb = true) {
+  return new Promise((res) => {
+    texLoader.load(url, (t) => {
+      t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+      res(t);
+    }, undefined, () => res(null));
+  });
+}
+
+// Lit un binaire "positions f32 | normales i8x4 | uv f32" en un tableau de géométries (une par tranche).
+function geometriesFromBin(buf, total, parts) {
+  const pos = new Float32Array(buf, 0, total * 3);
+  const nb = new Int8Array(buf, total * 12, total * 4);
+  const uv = new Float32Array(buf, total * 16, total * 2);
+  const nor = new Float32Array(total * 3);
+  for (let i = 0; i < total; i++) {
+    const x = nb[i * 4] / 127, y = nb[i * 4 + 1] / 127, z = nb[i * 4 + 2] / 127;
+    const l = Math.hypot(x, y, z) || 1;
+    nor[i * 3] = x / l; nor[i * 3 + 1] = y / l; nor[i * 3 + 2] = z / l;
+  }
+  return parts.map((p) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos.slice(p.start * 3, (p.start + p.count) * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor.slice(p.start * 3, (p.start + p.count) * 3), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv.slice(p.start * 2, (p.start + p.count) * 2), 2));
+    g.computeBoundingSphere();
+    return g;
+  });
+}
+
+export class Assets {
+  constructor() {
+    this.mig = null; this.corvid = null; this.bomb = null; this.cannon = null; this.ok = {};
+  }
+
+  async load(progress = () => {}) {
+    const steps = [
+      ['mig', () => this.loadMig()],
+      ['corvid', () => this.loadCorvid()],
+      ['bomb', () => this.loadBomb()],
+      ['cannon', () => this.loadCannon()],
+    ];
+    let i = 0;
+    for (const [name, fn] of steps) {
+      try { await fn(); this.ok[name] = true; } catch (e) { console.warn('Chargement échoué :', name, e); this.ok[name] = false; }
+      progress(++i / steps.length, name);
+    }
+  }
+
+  // ---------------------------------------------------------------- MiG-23
+  async loadMig() {
+    const meta = await (await fetch(BASE + 'models/mig23.json')).json();
+    const buf = await (await fetch(BASE + 'models/mig23.bin')).arrayBuffer();
+    const geos = geometriesFromBin(buf, meta.total, meta.parts);
+    const cache = new Map();
+    const group = new THREE.Group();
+    for (let i = 0; i < meta.parts.length; i++) {
+      const p = meta.parts[i];
+      let map = null;
+      if (p.tex) {
+        if (!cache.has(p.tex)) cache.set(p.tex, await loadTex(BASE + 'textures/' + p.tex));
+        map = cache.get(p.tex);
+      }
+      const glass = p.opacity < 0.99;
+      const mat = new THREE.MeshStandardMaterial({
+        map, color: map ? 0xffffff : new THREE.Color(p.color[0], p.color[1], p.color[2]),
+        roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide,
+        transparent: glass, opacity: glass ? Math.max(0.25, p.opacity) : 1, depthWrite: !glass,
+      });
+      if (glass) mat.color.set(0x9ab8d0);
+      group.add(new THREE.Mesh(geos[i], mat));
+    }
+    this.mig = group;
+  }
+
+  // ---------------------------------------------------------------- Corvid
+  async loadCorvid() {
+    const gltf = await new GLTFLoader().loadAsync(BASE + 'models/corvid.glb');
+    const root = gltf.scene;
+    // Pose "train rentré"
+    const clip = gltf.animations.find((a) => a.name === 'GearRetract');
+    if (clip) {
+      const mixer = new THREE.AnimationMixer(root);
+      const act = mixer.clipAction(clip);
+      act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; act.play();
+      mixer.setTime(clip.duration);
+    }
+    root.updateMatrixWorld(true);
+    const buckets = new Map(); const extra = new THREE.Group(); const plumes = [];
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      let n = o.name; let a = o; while (a && !n) { a = a.parent; n = a && a.name; }
+      if (/Muzzle|HUD|Jack|^Gear_(Nose|Main_[LR])/i.test(n || '')) return; // train, vérins, flash : cachés
+      if (/Plume/i.test(n || '')) { plumes.push(o); return; }
+      const old = Array.isArray(o.material) ? o.material[0] : o.material;
+      const key = old.name || old.uuid;
+      if (!buckets.has(key)) buckets.set(key, { old, geos: [] });
+      const g = o.geometry.clone();
+      g.applyMatrix4(o.matrixWorld);
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      if (!g.index) { const idx = []; for (let i = 0; i < g.attributes.position.count; i++) idx.push(i); g.setIndex(idx); }
+      buckets.get(key).geos.push(g);
+    });
+    const out = new THREE.Group();
+    for (const [key, b] of buckets) {
+      const geo = mergeGeometries(b.geos, false);
+      if (!geo) continue;
+      const old = b.old; const glass = /Glass/i.test(key);
+      const emissive = /Nav|MFD|Afterburner/i.test(key);
+      const mat = glass
+        ? new THREE.MeshStandardMaterial({ color: 0x8fb4d4, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide })
+        : new THREE.MeshStandardMaterial({
+          map: old.map, normalMap: old.normalMap, roughnessMap: old.roughnessMap, metalnessMap: old.metalnessMap,
+          emissiveMap: emissive ? old.emissiveMap : null, emissive: emissive ? 0xffffff : 0x000000, emissiveIntensity: 0.8,
+          roughness: 0.9, metalness: 0.75, side: THREE.DoubleSide,
+        });
+      out.add(new THREE.Mesh(geo, mat));
+    }
+    // Flammes de postcombustion
+    const flames = [];
+    for (const p of plumes) {
+      const g = p.geometry.clone(); g.applyMatrix4(p.matrixWorld);
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      m.name = 'flame'; out.add(m); flames.push(m);
+    }
+    this.corvid = out;
+  }
+
+  // ---------------------------------------------------------------- bombe
+  async loadBomb() {
+    const gltf = await new GLTFLoader().loadAsync(BASE + 'models/bomb.gltf');
+    const root = gltf.scene;
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        m.side = THREE.DoubleSide;
+        if (m.name === 'Yellow') m.color.set(0xd8b43a);
+        if (m.name === 'Grey') m.color.set(0x5b6350);
+      }
+    });
+    // Longueur ~4,5 m le long de +Y : on l'oriente le long de +Z, centrée.
+    const box = new THREE.Box3().setFromObject(root); const c = box.getCenter(new THREE.Vector3());
+    root.position.sub(c);
+    const holder = new THREE.Group(); holder.add(root);
+    const wrap = new THREE.Group(); holder.rotation.x = Math.PI / 2; wrap.add(holder);
+    this.bomb = wrap;
+  }
+
+  // ---------------------------------------------------------------- canon
+  async loadCannon() {
+    const meta = await (await fetch(BASE + 'models/cannon.json')).json();
+    const buf = await (await fetch(BASE + 'models/cannon.bin')).arrayBuffer();
+    const tex = await loadTex(BASE + 'textures/cannon_ao.jpg');
+    const geos = geometriesFromBin(buf, meta.total, meta.parts);
+    const mat = new THREE.MeshLambertMaterial({ map: tex, color: 0x8d9a78 });
+    this.cannon = { geos, parts: meta.parts, mat };
+  }
+
+  // Instances -------------------------------------------------------------
+  playerJet(id) {
+    if (id === 'corvid' && this.corvid) return { obj: this.corvid.clone(true), corvid: true };
+    if (this.mig) return { obj: this.mig.clone(true), mig: true };
+    return { obj: buildEnemyJet(0), proc: true };
+  }
+
+  makeCannon() {
+    if (!this.cannon) return null;
+    const { geos, parts, mat } = this.cannon;
+    const root = new THREE.Group();
+    const base = new THREE.Mesh(geos[0], mat);
+    const yaw = new THREE.Group(); yaw.position.set(...parts[1].pivot);
+    const turret = new THREE.Mesh(geos[1], mat);
+    const pitch = new THREE.Group(); pitch.position.set(...parts[2].pivot);
+    const barrel = new THREE.Mesh(geos[2], mat);
+    pitch.add(barrel); yaw.add(turret); yaw.add(pitch); root.add(base); root.add(yaw);
+    root.scale.setScalar(1.8);
+    root.userData = { yaw, pitch };
+    return root;
+  }
+
+  makeBomb() { return this.bomb ? this.bomb.clone(true) : null; }
+}
