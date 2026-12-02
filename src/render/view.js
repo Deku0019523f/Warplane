@@ -24,7 +24,7 @@ export class View {
     this.fx = new Effects(this.scene);
     this.views = new Map(); this.mviews = new Map(); this.bviews = new Map(); this.fviews = new Map();
     this.templates = {};
-    this.camMode = 0; this.time = 0;
+    this.camMode = 0; this.time = 0; this.showcase = false;
     this.smQuat = new THREE.Quaternion(); this.pq = new THREE.Quaternion();
     this.playerObj = null; this.playerFlames = []; this.jetId = null;
     this.deathPos = null; this.deathT = 0;
@@ -234,6 +234,21 @@ export class View {
       cam.fov = 62; cam.updateProjectionMatrix();
       return;
     }
+    if (this.showcase) {
+      // Caméra de vitrine du menu : orbite lente autour de l'appareil, décalé vers la droite de l'écran.
+      const W = window.innerWidth, H = window.innerHeight, R = L * 1.75;
+      const a = 0.62 + Math.sin(this.time * 0.2) * 0.28;
+      this._v.set(Math.sin(a) * R, R * 0.14, Math.cos(a) * R).applyQuaternion(this.pq).add(this._v2.set(P0.x, P0.y, P0.z));
+      cam.position.copy(this._v);
+      cam.up.set(0, 1, 0).applyQuaternion(this.pq);
+      this._v2.set(0, L * 0.04, L * 0.05).applyQuaternion(this.pq).add(this._v.set(P0.x, P0.y, P0.z));
+      cam.lookAt(this._v2);
+      cam.setViewOffset(W, H, -W * 0.06, 0, W, H);
+      if (Math.abs(cam.fov - 40) > 0.05) { cam.fov = 40; }
+      cam.updateProjectionMatrix();
+      return;
+    }
+    if (cam.view && cam.view.enabled) cam.clearViewOffset();
     this.smQuat.slerp(this.pq, 1 - Math.exp(-dt * (this.camMode === 1 ? 40 : 7)));
     const sq = this.smQuat;
     let fov = 60 + Math.min(14, Math.max(0, (pl.ac.speed - 160) * 0.045));
