@@ -1,0 +1,11 @@
+{
+  "name": "jet-fighter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Jeu de chasse (guerre d'avion) 3D — Three.js, sans bundler",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node test/sim.test.mjs"
+  }
+}

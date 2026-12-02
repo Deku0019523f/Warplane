@@ -1,0 +1,10 @@
+node_modules/
+.DS_Store
+# Modèles 3D générés (tools/build_assets.py) : non publiés (licence Corvid : redistribution interdite)
+assets/
+# archives et sources d'origine
+*.zip
+*.zip.0*
+*.7z
+*.blend
+__pycache__/
