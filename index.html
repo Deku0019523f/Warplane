@@ -4,8 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#06121c">
-<title>Air Strike — Guerre aérienne</title>
+<title>Project Corvid — La dernière frontière</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <!-- Three.js via CDN. Pour jouer hors-ligne, copier three.module.js dans vendor/ et changer l'importmap. -->
 <script type="importmap">
 {
@@ -86,24 +90,155 @@
   <div id="keyhelp">Z/S tangage · Q/D roulis · A/E lacet · Maj/Ctrl gaz · Espace canon · F missile · B bombe · X leurres · C caméra · P pause</div>
 </div>
 
-<!-- ===== Menu ===== -->
+<!-- ===== Menu principal (paysage) ===== -->
 <div id="menu" class="overlay">
-  <div class="panel">
-    <h1>AIR STRIKE</h1>
-    <p class="sub">Guerre aérienne — détruisez toutes les cibles avant la fin du temps.</p>
-    <div id="jets"></div>
-    <div class="opts">
-      <label><input type="checkbox" id="opt-assist" checked> Aide au pilotage (auto-niveau)</label>
-      <label><input type="checkbox" id="opt-invert"> Inverser le tangage</label>
-      <label><input type="checkbox" id="opt-sound" checked> Son</label>
-      <label>Qualité
-        <select id="opt-quality"><option value="low">Basse</option><option value="mid">Moyenne</option><option value="high" selected>Haute</option></select>
-      </label>
+  <div id="menu-shade"></div>
+
+  <header id="topbar">
+    <div class="stats">
+      <span class="stat-item">NOYAUX AETHER : <b class="cyan" id="st-aether">1 250</b>
+        <svg viewBox="0 0 24 24"><path d="M12 1l7 8-7 14L5 9z" fill="#35c3e8" stroke="#c9f3ff" stroke-width="1"/><path d="M5 9h14M12 1v22" stroke="#c9f3ff" stroke-width=".6" fill="none"/></svg></span>
+      <span class="sep"></span>
+      <span class="stat-item">CRÉDITS : <b class="amber" id="st-credits">24 800</b>
+        <svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2" fill="#3a7a44" stroke="#9fd89a" stroke-width="1"/><circle cx="12" cy="12" r="3" fill="#cdeeb8"/></svg></span>
+      <span class="sep"></span>
+      <span class="stat-item">PILOTE : <b class="amber">ASP. KALEV</b> | UNITÉ CORVID <b class="amber">(Niv. 04)</b></span>
     </div>
-    <button id="play" class="cta" disabled>Chargement…</button>
+    <button class="ibtn" id="btn-settings" aria-label="Réglages">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-dasharray="3.1 3.4"/></svg>
+    </button>
+    <button class="ibtn" id="btn-sound" aria-label="Son">
+      <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9z" fill="currentColor"/><path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="mute" d="M15 9l6 6M21 9l-6 6" fill="none" stroke="#ff6a5a" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button class="ibtn" id="btn-bell" aria-label="Notifications">
+      <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zm-2 15a2 2 0 0 0 4 0z" fill="currentColor"/></svg>
+      <i class="dot"></i>
+    </button>
+  </header>
+
+  <div id="brand">
+    <div class="logo">
+      <span>PROJECT</span>
+      <svg viewBox="0 0 120 92" aria-hidden="true">
+        <defs><linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#aeb8c2"/><stop offset="1" stop-color="#6c7782"/></linearGradient></defs>
+        <g id="wing"><path d="M62 34 L80 20 L100 9 L117 2 L106 18 L119 22 L104 32 L109 41 L92 44 L93 55 L80 52 L74 63 L66 56 Z" fill="url(#metal)" stroke="#e8f2f8" stroke-width=".9" stroke-linejoin="round"/><path d="M70 38 L96 22 M72 46 L100 34 M72 52 L90 46" stroke="#5d6873" stroke-width=".9" fill="none"/></g>
+        <use href="#wing" transform="translate(120,0) scale(-1,1)"/>
+        <path d="M60 8 L66 20 L68 38 L65 58 L60 88 L55 58 L52 38 L54 20Z" fill="url(#metal)" stroke="#e8f2f8" stroke-width=".9" stroke-linejoin="round"/>
+        <path d="M60 8 L64 14 L60 20 L56 14Z" fill="#9aa6b2"/>
+      </svg>
+      <span>CORVID</span>
+    </div>
+    <div class="tagline">LA DERNIÈRE FRONTIÈRE</div>
+  </div>
+
+  <nav id="mainnav">
+    <button class="mi" data-act="campaign">
+      <span class="mi-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 3l3.2 9L12 14.4 8.8 12z M12 21l-2.6-5.2h5.2z" fill="currentColor"/></svg></span>
+      <span class="mi-tx"><b>HISTOIRE / CAMPAGNE</b><small>SAISON 1 : EARTHFALL - Résister à l'invasion</small></span>
+    </button>
+    <button class="mi off" data-act="multi" aria-disabled="true">
+      <span class="mi-ic"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M2 20c0-4 3-6.2 6-6.2s6 2.2 6 6.2zM14 20c0-2.2 1.2-4.2 3.2-4.2S22 17.4 22 20z"/></svg></span>
+      <span class="mi-tx"><b>OPÉRATIONS MULTIJOUEURS</b><small>Escarmouches tactiques en ligne</small></span>
+      <em class="badge">INDISPONIBLE</em>
+    </button>
+    <button class="mi" data-act="free">
+      <span class="mi-ic"><svg viewBox="0 0 64 64"><path d="M32 2 L37 22 L60 40 L60 46 L38 40 L36 56 L42 61 L22 61 L28 56 L26 40 L4 46 L4 40 L27 22 Z"/></svg></span>
+      <span class="mi-tx"><b>VOL LIBRE &amp; ENTRAÎNEMENT</b><small>Maîtrisez la poussée et l'armement</small></span>
+    </button>
+    <button class="mi" data-act="hangar">
+      <span class="mi-ic"><svg viewBox="0 0 24 24"><path d="M2 21V9.5L12 3l10 6.5V21h-4v-8.5H6V21z"/></svg></span>
+      <span class="mi-tx"><b>LE HANGAR</b><small>Modifiez le MiG-23 et les technologies d'Aether</small></span>
+    </button>
+    <button class="mi" data-act="missions">
+      <span class="mi-ic"><svg viewBox="0 0 24 24"><path d="M8 2.5h8V6H8z" fill="currentColor"/><path d="M5 4.5h14V22H5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 13.2l2.2 2.2 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 18.5h8" stroke="currentColor" stroke-width="1.6"/></svg></span>
+      <span class="mi-tx"><b>MISSIONS &amp; CONTRATS</b><small>Défis de l'Aether et renseignements</small></span>
+    </button>
+    <button class="mi" data-act="archives">
+      <span class="mi-ic"><svg viewBox="0 0 24 24"><path d="M3 5.5h7l2 2.5h9V20H3z"/><rect x="10" y="12.5" width="4" height="4.2" rx=".6" fill="#06121c"/></svg></span>
+      <span class="mi-tx"><b>ARCHIVES &amp; SECRETS</b><small>Données récupérées et théories sur l'invasion</small></span>
+    </button>
+  </nav>
+
+  <aside id="jetcard">
+    <div id="jc-title">MiG-23 'CORVID' MOD.I</div>
+    <div id="jc-stats"></div>
+    <button class="fb wide" data-act="upgrade">RÉTRO-INGÉNIERIE / AMÉLIORATION</button>
+  </aside>
+
+  <div id="cta-row">
+    <div id="alert">ALERTE INTRA-ATMOSPHÉRIQUE :<br>ACTIVITÉ ENNEMI DÉTECTÉE</div>
+    <button id="play" class="cta" disabled><span class="cta-1">CHARGEMENT…</span><span class="cta-2">CHAPITRE 1 : PREMIER CONTACT</span></button>
+  </div>
+
+  <div id="loadwrap">
     <div id="loadbar"><i id="loadfill"></i></div>
     <p class="small" id="loadtxt">Initialisation…</p>
     <p class="small" id="best"></p>
+  </div>
+
+  <footer id="foot">
+    <span id="ver">v0.1 EARLY ACCESS</span>
+    <button class="fb" data-act="credits">CRÉDITS &amp; HISTOIRE</button>
+    <button class="fb" data-act="quit">QUITTER LE JEU</button>
+  </footer>
+
+  <div id="toast"></div>
+
+  <!-- Fenêtres du menu -->
+  <div id="sheet" class="hidden">
+    <div class="sheet-box">
+      <button class="ibtn" id="sheet-close" aria-label="Fermer">✕</button>
+
+      <section id="sh-settings" class="hidden">
+        <h3>RÉGLAGES</h3>
+        <div class="opts">
+          <label><input type="checkbox" id="opt-assist" checked> Aide au pilotage (auto-niveau)</label>
+          <label><input type="checkbox" id="opt-invert"> Inverser le tangage</label>
+          <label><input type="checkbox" id="opt-sound" checked> Son</label>
+          <label>Qualité
+            <select id="opt-quality"><option value="low">Basse</option><option value="mid">Moyenne</option><option value="high" selected>Haute</option></select>
+          </label>
+        </div>
+      </section>
+
+      <section id="sh-hangar" class="hidden">
+        <h3>LE HANGAR</h3>
+        <p class="sub">Choisissez votre appareil. La rétro-ingénierie et les améliorations Aether arrivent dans une prochaine version.</p>
+        <div id="jets"></div>
+      </section>
+
+      <section id="sh-missions" class="hidden">
+        <h3>MISSIONS &amp; CONTRATS</h3>
+        <p class="sub">Défis de l'Aether et missions de renseignement.</p>
+        <p class="locked">Aucun contrat disponible pour le moment — bientôt.</p>
+      </section>
+
+      <section id="sh-archives" class="hidden">
+        <h3>ARCHIVES &amp; SECRETS</h3>
+        <p class="sub">Transmission du premier contact — 2089</p>
+        <blockquote>« Nous ne sommes pas venus conquérir votre monde. Nous sommes venus récupérer ce qui nous appartient. »</blockquote>
+        <p>Que cherchent-ils sur Terre ? Pourquoi sont-ils venus aussi nombreux ? Et que signifie réellement « récupérer ce qui nous appartient » ?</p>
+        <p class="locked">DOSSIER 01 — [CLASSIFIÉ] — données chiffrées</p>
+        <p class="locked">DOSSIER 02 — [CLASSIFIÉ] — données chiffrées</p>
+        <p class="locked">DOSSIER 03 — [CLASSIFIÉ] — données chiffrées</p>
+        <p class="locked">DOSSIER 04 — [CLASSIFIÉ] — données chiffrées</p>
+        <p class="small">Les dossiers se débloqueront au fil de la campagne.</p>
+      </section>
+
+      <section id="sh-credits" class="hidden">
+        <h3>CRÉDITS &amp; HISTOIRE</h3>
+        <p><b>2089.</b> Des centaines de vaisseaux inconnus apparaissent dans l'atmosphère terrestre. Ils ne tirent pas : ils observent. Puis une opération clandestine pour s'emparer du Noyau Aether, leur source d'énergie, déclenche la guerre. Le programme CORVID est créé pour leur résister, et vous en êtes le pilote d'élite.</p>
+        <p class="sub">Saga en trois saisons : Earthfall · Corvid Rising · Beyond the Stars.</p>
+        <p class="small">Modèles 3D : FSW-1 Corvid (@GodTrigger0), MiG-23, canon HPJ, bombe GBU-12. Moteur : Three.js. Voir le README pour les licences.</p>
+      </section>
+
+      <section id="sh-quit" class="hidden">
+        <h3>QUITTER LE JEU ?</h3>
+        <p id="quit-msg">Voulez-vous vraiment quitter Project Corvid ?</p>
+        <button class="cta" id="quit-yes">QUITTER</button>
+        <button class="ghost" id="quit-no">RESTER</button>
+      </section>
+    </div>
   </div>
 </div>
 
@@ -119,6 +254,11 @@
 
 <div id="pause" class="overlay hidden">
   <div class="panel"><h2>Pause</h2><button id="resume" class="cta">Reprendre</button><button id="pause-menu" class="ghost">Menu</button></div>
+</div>
+
+<div id="rotate">
+  <svg viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="52" rx="4"/><path d="M29 51h6"/></svg>
+  <div>TOURNEZ VOTRE APPAREIL<small>Project Corvid se joue en mode paysage.</small></div>
 </div>
 
 <script type="module" src="src/main.js"></script>
