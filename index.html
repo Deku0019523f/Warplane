@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#06121c">
+<title>Air Strike — Guerre aérienne</title>
+<link rel="stylesheet" href="css/style.css">
+<!-- Three.js via CDN. Pour jouer hors-ligne, copier three.module.js dans vendor/ et changer l'importmap. -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- ===== HUD ===== -->
+<div id="hud" class="hidden">
+  <div id="radar-box">
+    <canvas id="radar" width="260" height="260"></canvas>
+    <div id="mission">
+      <div>OBJECTIFS : <b id="targets">0</b></div>
+      <div>TEMPS : <b id="time">30:00:00</b></div>
+      <div>POINTS : <b id="points">000000</b></div>
+      <div id="levelinfo">NIVEAU 1</div>
+    </div>
+  </div>
+
+  <div id="status">
+    <svg id="jeticon" viewBox="0 0 64 64"><path d="M32 2 L37 22 L60 40 L60 46 L38 40 L36 56 L42 61 L22 61 L28 56 L26 40 L4 46 L4 40 L27 22 Z"/></svg>
+    <div class="row"><svg class="ic" viewBox="0 0 24 24"><path d="M12 1l2 6v9l3 4v2l-4-1-1 3-1-3-4 1v-2l3-4V7z"/></svg><b id="n-missiles">0</b></div>
+    <div class="row"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="20" rx="2"/><rect x="4" y="6" width="3" height="12"/><rect x="17" y="6" width="3" height="12"/></svg><b id="n-gun">999</b></div>
+    <div class="row"><svg class="ic" viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="5" ry="9"/><rect x="10" y="1" width="4" height="4"/></svg><b id="n-bombs">0</b></div>
+    <div class="row"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/></svg><b id="n-flares">0</b></div>
+    <div id="dmg">DMG : <b id="dmg-val">0%</b><div class="bar"><i id="dmg-bar"></i></div></div>
+  </div>
+
+  <div id="crosshair"><i></i></div>
+  <div id="speedbox" class="tape">VITESSE <b id="speed">0</b></div>
+  <div id="altbox" class="tape">ALT <b id="alt">0</b></div>
+  <div id="lockbox" class="hidden"><span id="lock-label"></span></div>
+  <div id="msg"></div>
+  <div id="warn"></div>
+  <div id="floaters"></div>
+  <div id="vignette"></div>
+
+  <!-- cockpit (vue interne) -->
+  <div id="cockpit" class="hidden">
+    <svg viewBox="0 0 1600 900" preserveAspectRatio="none">
+      <defs><linearGradient id="dash" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2128"/><stop offset="1" stop-color="#07090c"/></linearGradient></defs>
+      <path d="M0 0H1600V60Q800 150 0 60Z" fill="#0b0e12" opacity=".95"/>
+      <path d="M0 60Q800 150 1600 60" stroke="#2a323b" stroke-width="10" fill="none"/>
+      <path d="M0 900V690Q320 640 560 690L800 730L1040 690Q1280 640 1600 690V900Z" fill="url(#dash)"/>
+      <path d="M0 690Q320 640 560 690L800 730L1040 690Q1280 640 1600 690" stroke="#38424d" stroke-width="6" fill="none"/>
+      <path d="M0 0L0 900M1600 0L1600 900" stroke="#10151a" stroke-width="80"/>
+      <path d="M70 0L250 700M1530 0L1350 700" stroke="#12171d" stroke-width="22"/>
+      <rect x="470" y="725" width="230" height="165" rx="10" fill="#050807" stroke="#2c3640" stroke-width="5"/>
+      <rect x="900" y="725" width="230" height="165" rx="10" fill="#050807" stroke="#2c3640" stroke-width="5"/>
+      <circle cx="585" cy="808" r="62" fill="#031a08" stroke="#2f9c4a" stroke-width="2"/>
+      <circle cx="585" cy="808" r="34" fill="none" stroke="#2f9c4a" stroke-width="1"/>
+      <path d="M585 808L640 780" stroke="#7CFF8C" stroke-width="2"/>
+      <circle cx="1015" cy="808" r="62" fill="#031a08" stroke="#2f9c4a" stroke-width="2"/>
+      <path d="M965 808H1065M1015 758V858" stroke="#2f9c4a" stroke-width="1"/>
+      <rect x="735" y="765" width="130" height="90" rx="8" fill="#050807" stroke="#2c3640" stroke-width="4"/>
+    </svg>
+  </div>
+
+  <!-- ===== Commandes tactiles ===== -->
+  <div id="touch">
+    <div id="stick"><div id="knob"></div></div>
+    <div id="yaw-l" class="tbtn arrow">◀</div>
+    <div id="yaw-r" class="tbtn arrow">▶</div>
+    <div id="b-gun" class="tbtn big"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="20" rx="2"/><rect x="4" y="6" width="3" height="12"/><rect x="17" y="6" width="3" height="12"/></svg></div>
+    <div id="b-missile" class="tbtn big ring"><svg viewBox="0 0 24 24"><path d="M12 1l2.5 7v8l3.5 5v2l-5-1.5-1 3-1-3-5 1.5v-2l3.5-5V8z"/></svg></div>
+    <div id="b-bomb" class="tbtn"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="5.5" ry="9"/><rect x="10" y="1" width="4" height="4"/></svg></div>
+    <div id="b-flare" class="tbtn"><svg viewBox="0 0 24 24"><path d="M12 2l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/></svg></div>
+    <div id="b-cam" class="tbtn"><svg viewBox="0 0 24 24"><rect x="2" y="8" width="8" height="10" rx="2"/><rect x="14" y="8" width="8" height="10" rx="2"/><rect x="9" y="11" width="6" height="3"/></svg></div>
+    <div id="b-pause" class="tbtn small">❚❚</div>
+    <div id="throttle"><div id="thr-fill"></div><div id="thr-label">GAZ <b id="thr-val">65%</b></div></div>
+  </div>
+  <div id="keyhelp">Z/S tangage · Q/D roulis · A/E lacet · Maj/Ctrl gaz · Espace canon · F missile · B bombe · X leurres · C caméra · P pause</div>
+</div>
+
+<!-- ===== Menu ===== -->
+<div id="menu" class="overlay">
+  <div class="panel">
+    <h1>AIR STRIKE</h1>
+    <p class="sub">Guerre aérienne — détruisez toutes les cibles avant la fin du temps.</p>
+    <div id="jets"></div>
+    <div class="opts">
+      <label><input type="checkbox" id="opt-assist" checked> Aide au pilotage (auto-niveau)</label>
+      <label><input type="checkbox" id="opt-invert"> Inverser le tangage</label>
+      <label><input type="checkbox" id="opt-sound" checked> Son</label>
+      <label>Qualité
+        <select id="opt-quality"><option value="low">Basse</option><option value="mid">Moyenne</option><option value="high" selected>Haute</option></select>
+      </label>
+    </div>
+    <button id="play" class="cta" disabled>Chargement…</button>
+    <div id="loadbar"><i id="loadfill"></i></div>
+    <p class="small" id="loadtxt">Initialisation…</p>
+    <p class="small" id="best"></p>
+  </div>
+</div>
+
+<div id="gameover" class="overlay hidden">
+  <div class="panel">
+    <h2 id="go-title">Mission échouée</h2>
+    <p id="go-reason"></p>
+    <p class="big">Score <b id="go-score">0</b> · Niveau <b id="go-level">1</b></p>
+    <button id="retry" class="cta">Rejouer</button>
+    <button id="tomenu" class="ghost">Menu</button>
+  </div>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <div class="panel"><h2>Pause</h2><button id="resume" class="cta">Reprendre</button><button id="pause-menu" class="ghost">Menu</button></div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
