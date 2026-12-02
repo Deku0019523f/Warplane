@@ -1,0 +1,9 @@
+{
+  "name": "Project Corvid — La dernière frontière",
+  "short_name": "Project Corvid",
+  "start_url": ".",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#06121c",
+  "theme_color": "#06121c"
+}
