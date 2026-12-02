@@ -86,5 +86,16 @@ function autopilot(w, inp) {
   for (let i = 0; i < 7 * 60; i++) w.step(1 / 60, { throttle: 0.7 });
   ok(w.level === 2 && w.state === 'play', 'niveau 2 démarré');
 }
+// 5) Mode vol libre : pas d'avions ennemis, pas de limite de temps, cibles inoffensives
+{
+  const w = new World({ seed: 11, mode: 'free' });
+  ok(w.entities.every((e) => e.kind !== 'jet' && e.kind !== 'sam'), 'vol libre : aucun avion ennemi ni SAM');
+  ok(w.targetsLeft > 0, 'vol libre : des cibles à détruire');
+  const inp = { pitch: 0, roll: 0, yaw: 0, throttle: 0.7 };
+  for (let i = 0; i < 60 * 60; i++) w.step(1 / 60, inp);
+  ok(w.timeLeft === 1800, 'vol libre : le chronomètre ne tourne pas');
+  ok(w.player.alive && w.player.hp === w.player.maxHp, 'vol libre : aucun dégât subi');
+}
+
 console.log(fails ? `\n${fails} ECHEC(S)` : '\nTOUT EST OK');
 process.exit(fails ? 1 : 0);

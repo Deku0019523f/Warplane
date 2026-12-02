@@ -36,7 +36,7 @@ export class HUD {
     switch (ev.t) {
       case 'level': this.message(`NIVEAU ${ev.level} — ${(THEME_DEFS[ev.theme] || {}).label || ''}`, 3200); break;
       case 'kill': this.floater(`+${ev.points}`); break;
-      case 'clear': this.message(`CIBLES DÉTRUITES\nBONUS TEMPS +${ev.bonus}`, 5000); this.el.msg.style.whiteSpace = 'pre'; break;
+      case 'clear': this.message(ev.bonus ? `CIBLES DÉTRUITES\nBONUS TEMPS +${ev.bonus}` : 'CIBLES DÉTRUITES', 5000); this.el.msg.style.whiteSpace = 'pre'; break;
       case 'hurt': this.vigT = Math.min(1, 0.35 + ev.amount / 40); this.el.vignette.style.opacity = this.vigT; setTimeout(() => { this.el.vignette.style.opacity = 0; }, 220); break;
       default: break;
     }
@@ -47,9 +47,9 @@ export class HUD {
     const left = world.targetsLeft;
     e.targets.textContent = left;
     const t = world.timeLeft;
-    e.time.textContent = `${pad(t / 60, 2)}:${pad(t % 60, 2)}:${pad((t % 1) * 100, 2)}`;
+    e.time.textContent = world.mode === 'free' ? 'LIBRE' : `${pad(t / 60, 2)}:${pad(t % 60, 2)}:${pad((t % 1) * 100, 2)}`;
     e.points.textContent = pad(world.score, 6);
-    e.level.textContent = `NIVEAU ${world.level}`;
+    e.level.textContent = world.mode === 'free' ? `VOL LIBRE — NIVEAU ${world.level}` : `NIVEAU ${world.level}`;
     e.missiles.textContent = pl.missiles; e.gun.textContent = pl.gunAmmo; e.bombs.textContent = pl.bombs; e.flares.textContent = pl.flares;
     const dmg = Math.round(100 - (pl.hp / pl.maxHp) * 100);
     e.dmgVal.textContent = `${dmg}%`; e.dmgBar.style.width = `${dmg}%`;
