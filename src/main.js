@@ -25,14 +25,13 @@ const assets = new Assets();
 function jetCards() {
   const box = $('jets'); box.innerHTML = '';
   for (const j of Object.values(JETS)) {
-    const ok = j.id === 'mig23' ? assets.ok.mig !== false : assets.ok[j.id] !== false;
+    const loaded = j.id === 'mig23' ? assets.ok.mig !== false : assets.ok[j.id] !== false;
     const c = document.createElement('div');
-    c.className = 'jet' + (settings.jet === j.id ? ' sel' : '') + (ok ? '' : ' off');
+    c.className = 'jet' + (settings.jet === j.id ? ' sel' : '') + (loaded ? '' : ' off');
     const st = (l, v) => `<div class="stat"><span>${l}</span><i><u style="width:${v}%"></u></i></div>`;
-    c.innerHTML = `<b>${j.name}</b><small>${ok ? j.desc : 'Modèle non chargé'}</small>` +
+    c.innerHTML = `<b>${j.name}</b><small>${loaded ? j.desc : j.desc + ' (modèle simplifié)'}</small>` +
       st('Vitesse', Math.round((j.maxSpeed / 450) * 100)) + st('Agilité', Math.round((j.pitchRate / 1.5) * 100)) + st('Armure', j.hp) + st('Missiles', Math.round((j.missiles / 16) * 100));
-    c.style.opacity = ok ? 1 : 0.4;
-    c.onclick = () => { if (!ok) return; settings.jet = j.id; saveSettings(); jetCards(); newDemo(); };
+    c.onclick = () => { settings.jet = j.id; saveSettings(); jetCards(); newDemo(); };
     box.appendChild(c);
   }
 }

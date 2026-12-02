@@ -63,7 +63,7 @@ Aucune.
 
 ## État actuel
 Code complet (sim + rendu + HUD + audio + commandes) ; tests de sim OK ; smoke test du rendu OK avec un faux Three.js ;
-rendu réel non testé visuellement. Code source poussé sur GitHub (sans les modèles binaires).
+rendu réel non testé visuellement. Code source poussé sur GitHub (sans `assets/`). GitHub Pages activé par Alec pour les tests : sans `assets/`, le jeu utilise des avions simplifiés (repli automatique).
 
 ## Prochaines étapes
 1. Tester dans un navigateur (PC + mobile), corriger les éventuels défauts visuels.
