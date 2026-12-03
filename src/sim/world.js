@@ -3,7 +3,8 @@ import {
   vec, vadd, vsub, vmul, vdot, vlen, vdist, vnorm, qrot, qconj, qlook, clamp, lerp,
   mulberry32, segPointDist, quat,
 } from '../utils/math.js';
-import { Aircraft, JETS, ENEMY_JET } from './aircraft.js';
+import { Aircraft, JETS, ENEMY_JET, ALIEN_JET } from './aircraft.js';
+import { setupChapter, stepChapter } from './campaign_sim.js';
 import { makeIslands, groundHeight } from './terrain.js';
 
 let NEXT_ID = 1;
@@ -20,13 +21,20 @@ const DEFS = {
   sam: { hp: 80, points: 180, target: true, speed: 0, spheres: [[0, 5, 0, 10]] },
   cannon: { hp: 60, points: 40, target: false, speed: 0, spheres: [[0, 2, 0, 6]] },
   jet: { hp: 100, points: 250, target: true, speed: 0, spheres: [] },
+  // Campagne
+  base: { hp: 900, ally: true, speed: 0, spheres: [[-30, 8, 0, 26], [0, 8, 0, 26], [30, 8, 0, 26], [0, 30, 20, 14]] },
+  city: { hp: 1200, ally: true, speed: 0, spheres: [[-60, 30, -40, 40], [0, 40, 0, 45], [60, 30, 40, 40], [0, 25, 70, 35]] },
+  mothership: { hp: 99999, ally: true, speed: 0, spheres: [[0, 0, -200, 120], [0, 0, 0, 150], [0, 0, 200, 120]] },
+  derelict: { hp: 99999, ally: true, speed: 0, spheres: [[0, 0, -150, 70], [0, 0, 0, 90], [0, 0, 150, 70]] },
+  cache: { hp: 1, ally: true, speed: 0, spheres: [] },
 };
 
 export class World {
   constructor(opts = {}) {
     this.seed = opts.seed ?? ((Math.random() * 1e9) | 0);
     this.jetId = opts.jet || 'mig23';
-    this.mode = opts.mode || 'mission'; // 'mission' (chronométrée) ou 'free' (vol libre : cibles inoffensives, sans limite de temps)
+    this.chapter = opts.chapter || null; this.cs = null; this.obj = null; this.baseEnt = null; this.derelict = null;
+    this.mode = this.chapter ? 'campaign' : (opts.mode || 'mission'); // 'mission' (chronométrée) ou 'free' (vol libre : cibles inoffensives, sans limite de temps)
     this.settings = Object.assign({ assist: true }, opts.settings || {});
     this.score = 0;
     this.level = 1;
@@ -58,8 +66,9 @@ export class World {
       lock: { target: null, t: 0, locked: false },
     };
     this.carrier = this.makeStatic('carrier', 150, 300, 0);
-    this.spawnLevel(L);
-    this.events.push({ t: 'level', level: L, theme: this.theme });
+    if (this.chapter) { this.carrier.remove = true; setupChapter(this, this.chapter); }
+    else this.spawnLevel(L);
+    this.events.push({ t: 'level', level: L, theme: this.theme, chapter: this.chapter ? { id: this.chapter.id, title: this.chapter.title } : null });
   }
 
   makeStatic(kind, x, z, yaw, extra = {}) {
@@ -79,12 +88,13 @@ export class World {
     return e;
   }
 
-  makeJet(x, y, z, yaw) {
-    const ac = new Aircraft(ENEMY_JET);
+  makeJet(x, y, z, yaw, opts = {}) {
+    const alien = opts.faction === 'alien';
+    const ac = new Aircraft(alien ? ALIEN_JET : ENEMY_JET);
     ac.pos = vec(x, y, z); ac.quat = qlook(vec(Math.sin(yaw), 0, Math.cos(yaw)));
     ac.speed = 200; ac.throttle = 0.6;
     const e = {
-      id: NEXT_ID++, kind: 'jet', ac, pos: ac.pos, quat: ac.quat, yaw, hp: 100 * (0.85 + this.diff * 0.15), maxHp: 100 * (0.85 + this.diff * 0.15),
+      id: NEXT_ID++, kind: 'jet', faction: alien ? 'alien' : 'human', ac, pos: ac.pos, quat: ac.quat, yaw, hp: (alien ? 70 : 100) * (0.85 + this.diff * 0.15), maxHp: (alien ? 70 : 100) * (0.85 + this.diff * 0.15),
       points: 250, ally: false, isTarget: true, alive: true, dying: 0, remove: false, ws: [], spheres: [],
       ai: { state: 'patrol', t: this.rng() * 50, phase: this.rng() * 6.28, home: vec(x, 0, z), gunCd: 0, burstT: 0, missCd: 6 + this.rng() * 8, evade: 0, evadeTarget: null, alert: 0.8 + this.rng() * 0.5 },
     };
@@ -139,7 +149,9 @@ export class World {
     }
   }
 
-  get targetsLeft() { let n = 0; for (const e of this.entities) if (e.isTarget && e.alive) n++; return n; }
+  get targetsLeft() {
+    if (this.obj) return this.obj.type === 'defend' ? (this.obj.done ? 0 : 1) : Math.max(0, Math.ceil(this.obj.total - this.obj.progress - 1e-6));
+    let n = 0; for (const e of this.entities) if (e.isTarget && e.alive) n++; return n; }
 
   // ---------------------------------------------------------------- utilitaires
   updateSpheres(e) {
@@ -171,12 +183,12 @@ export class World {
       this.score += e.points;
       this.events.push({ t: 'kill', kind: e.kind, points: e.points, x: e.pos.x, y: e.pos.y, z: e.pos.z });
     }
-    if (e.kind === 'jet') e.ai.state = 'dying';
+    if (e.kind === 'jet') { e.ai.state = 'dying'; if (byPlayer && this.cs) this.cs.kills++; }
   }
 
   hurtPlayer(d) {
     const p = this.player;
-    if (!p.alive) return;
+    if (!p.alive || (this.chapter && this.state !== 'play')) return;
     p.hp -= d; p.hitT = 0.4;
     this.events.push({ t: 'hurt', amount: d });
     if (p.hp <= 0) this.die('Appareil détruit');
@@ -184,10 +196,27 @@ export class World {
 
   die(reason) {
     const p = this.player;
-    if (!p.alive) return;
+    if (!p.alive || (this.chapter && this.state !== 'play')) return;
     p.alive = false; p.hp = 0; this.state = 'dead'; this.deathReason = reason;
     this.events.push({ t: 'boom', x: p.pos.x, y: p.pos.y, z: p.pos.z, size: 40, water: p.pos.y < 6, kind: 'player' });
     this.events.push({ t: 'dead', reason });
+  }
+
+  // Échec d'une mission de campagne qui n'est pas la mort du pilote (base détruite…).
+  failMission(reason) {
+    if (this.state !== 'play') return;
+    this.state = 'dead'; this.deathReason = reason;
+    this.events.push({ t: 'dead', reason, chapter: this.chapter ? this.chapter.id : null });
+  }
+
+  completeChapter() {
+    if (this.state !== 'play' || !this.chapter) return;
+    this.state = 'clear'; this.clearT = 0;
+    const bonus = Math.floor(this.timeLeft) * 2;
+    this.score += bonus;
+    this.obj.done = true;
+    for (const e of this.entities) if (e.kind === 'jet' && e.faction === 'alien' && e.alive) this.kill(e, false, true);
+    this.events.push({ t: 'clear', bonus, level: this.level, chapter: this.chapter.id, score: this.score, hp: Math.round((this.player.hp / this.player.maxHp) * 100), time: Math.round(this.chapter.time - this.timeLeft) });
   }
 
   explode(x, y, z, R, dmg, owner, size, water = false) {
@@ -240,6 +269,7 @@ export class World {
     }
     this.stepProjectiles(dt);
     if (pl.alive) this.checkPlayerCollisions();
+    if (this.chapter && pl.alive) stepChapter(this, dt);
     this.entities = this.entities.filter((e) => !e.remove);
     this.stepMission(dt);
   }
@@ -415,6 +445,11 @@ export class World {
     ai.t += dt; ai.gunCd -= dt; ai.missCd -= dt;
     const fwd = ac.forward;
     const toP = vsub(pl.pos, ac.pos), dist = vlen(toP);
+    const base = this.baseEnt;
+    if (ai.state === 'raid') {
+      if (!base || !base.alive) ai.state = 'attack';
+      else if (pl.alive && dist < 1700) ai.state = 'attack';
+    } else if (ai.state === 'attack' && e.faction === 'alien' && base && base.alive && dist > 3600) ai.state = 'raid';
     if (ai.state === 'patrol' && pl.alive && dist < 6500 * ai.alert) ai.state = 'attack';
     let tgt, lead = pl.pos, cosA = -1;
     const attacking = ai.state === 'attack' && pl.alive;
@@ -422,7 +457,21 @@ export class World {
       lead = vadd(pl.pos, vmul(pl.ac.vel, clamp(dist / 900, 0, 1.2)));
       cosA = vdot(vnorm(vsub(lead, ac.pos)), fwd);
     }
-    if (ai.evade > 0) { ai.evade -= dt; tgt = ai.evadeTarget; }
+    if (ai.state === 'raid') {
+      const bp = base.pos, db = vdist(bp, ac.pos);
+      tgt = vec(bp.x, bp.y + 110, bp.z);
+      if (db < 1100 && this.state === 'play') {
+        base.hp -= 4 * dt * this.diff; 
+        ai.rt = (ai.rt ?? 0) - dt;
+        if (ai.rt <= 0) {
+          ai.rt = 0.4;
+          const dir = vnorm(vsub(vec(bp.x + (this.rng() - 0.5) * 50, bp.y + 10, bp.z + (this.rng() - 0.5) * 50), ac.pos));
+          this.spawnBullet(vadd(ac.pos, vmul(fwd, 8)), dir, 800, vec(), 'enemy', 0, 2);
+          this.events.push({ t: 'gun', owner: 'enemy', x: ac.pos.x, y: ac.pos.y, z: ac.pos.z });
+          if (this.rng() < 0.25) this.events.push({ t: 'boom', x: bp.x + (this.rng() - 0.5) * 60, y: bp.y + 6, z: bp.z + (this.rng() - 0.5) * 60, size: 10, water: false, kind: 'blast' });
+        }
+      }
+    } else if (ai.evade > 0) { ai.evade -= dt; tgt = ai.evadeTarget; }
     else if (attacking) {
       tgt = dist > 900 ? lead : vadd(pl.pos, vmul(pl.ac.vel, 0.4));
       if (dist < 170 && cosA > 0.3) {
@@ -439,7 +488,7 @@ export class World {
     if (ac.pos.y < 150 || groundHeight(this.islands, ahead.x, ahead.z) > ahead.y - 70) tgt = vec(ac.pos.x + fwd.x * 300, ac.pos.y + 700, ac.pos.z + fwd.z * 300);
 
     steerAircraft(ac, tgt);
-    ac.throttle = attacking && ai.evade <= 0 ? (dist > 1400 ? 1 : 0.62) : 0.62;
+    ac.throttle = ai.state === 'raid' ? 0.8 : attacking && ai.evade <= 0 ? (dist > 1400 ? 1 : 0.62) : 0.62;
     ac.step(dt); e.quat = ac.quat; e.pos = ac.pos;
     if (attacking && ai.evade <= 0) {
       // Canon
@@ -566,6 +615,13 @@ export class World {
   }
 
   stepMission(dt) {
+    if (this.chapter) {
+      if (this.state === 'play') {
+        this.timeLeft -= dt;
+        if (this.timeLeft <= 0) { this.timeLeft = 0; this.die('Temps écoulé'); }
+      } else if (this.state === 'clear') this.clearT += dt;
+      return;
+    }
     if (this.state === 'play') {
       if (this.mode !== 'free') this.timeLeft -= dt;
       if (this.timeLeft <= 0) { this.timeLeft = 0; this.die('Temps écoulé'); }
