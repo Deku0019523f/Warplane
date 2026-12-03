@@ -35,7 +35,7 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 .floater { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); font-size: 22px; font-weight: 700; color: var(--amber); animation: rise 1.6s forwards; }
 #vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 40%, rgba(255, 0, 0, .55)); opacity: 0; transition: opacity .25s; }
 #cockpit { position: absolute; inset: 0; }
-#cockpit svg { width: 100%; height: 100%; }
+#cockpit canvas { width: 100%; height: 100%; display: block; }
 @keyframes blink { 50% { opacity: .25; } }
 @keyframes rise { to { transform: translate(-50%, -60px); opacity: 0; } }
 
@@ -44,25 +44,30 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 body.touch #touch { display: block; }
 body.touch #keyhelp { display: none; }
 #touch > * { pointer-events: auto; position: absolute; }
-#stick { left: max(24px, env(safe-area-inset-left)); bottom: 26px; width: 150px; height: 150px; border-radius: 50%; border: 2px solid var(--g2); background: rgba(0, 40, 10, .22); }
-#knob { position: absolute; left: 43px; top: 43px; width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #b9bec2 60%, #7e848a); box-shadow: 0 0 10px rgba(0, 0, 0, .6); }
-.tbtn { width: 58px; height: 58px; border-radius: 50%; background: rgba(10, 30, 15, .55); border: 2px solid rgba(180, 255, 200, .45); display: flex; align-items: center; justify-content: center; color: #d8ffe0; font-size: 22px; }
+#touch { --sr: max(18px, env(safe-area-inset-right)); --sl: max(18px, env(safe-area-inset-left)); --bg: clamp(60px, 16vh, 80px); --bn: clamp(46px, 12vh, 62px); --gap: 10px; }
+#stickzone { left: 0; top: 0; bottom: 0; width: 50%; }
+#stick { left: var(--sl); bottom: 22px; width: clamp(104px, 30vh, 150px); height: clamp(104px, 30vh, 150px); border-radius: 50%; border: 2px solid var(--g2); background: radial-gradient(circle, rgba(0, 40, 10, .1) 40%, rgba(0, 40, 10, .3)); opacity: .6; pointer-events: none; transition: opacity .15s; }
+#stick.active { opacity: 1; }
+#knob { position: absolute; left: 50%; top: 50%; margin: -32px 0 0 -32px; width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #b9bec2 60%, #7e848a); box-shadow: 0 0 10px rgba(0, 0, 0, .6); }
+.tbtn { width: var(--bn); height: var(--bn); border-radius: 50%; background: rgba(10, 30, 15, .55); border: 2px solid rgba(180, 255, 200, .45); display: flex; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; touch-action: none; backdrop-filter: blur(2px); }
 .tbtn svg { width: 55%; height: 55%; fill: #e4f6ea; }
-.tbtn.big { width: 70px; height: 70px; }
+.tbtn.big { width: var(--bg); height: var(--bg); }
 .tbtn.ring { border-color: var(--g); box-shadow: 0 0 0 4px rgba(141, 255, 154, .18); }
-.tbtn.small { width: 38px; height: 38px; font-size: 13px; }
-.tbtn.down { background: rgba(120, 255, 140, .45); }
-#yaw-l { left: 50%; bottom: 22px; margin-left: -110px; width: 66px; height: 66px; border-radius: 12px; }
-#yaw-r { left: 50%; bottom: 22px; margin-left: 40px; width: 66px; height: 66px; border-radius: 12px; }
-#b-gun { right: max(22px, env(safe-area-inset-right)); bottom: 20px; }
-#b-missile { right: calc(max(22px, env(safe-area-inset-right)) + 92px); bottom: 62px; }
-#b-bomb { right: calc(max(22px, env(safe-area-inset-right)) + 12px); bottom: 106px; }
-#b-flare { right: calc(max(22px, env(safe-area-inset-right)) + 12px); bottom: 176px; }
-#b-cam { right: calc(max(22px, env(safe-area-inset-right)) + 92px); bottom: 142px; }
-#b-pause { left: 50%; top: 10px; margin-left: -19px; }
-#throttle { right: max(10px, env(safe-area-inset-right)); top: 190px; width: 30px; height: 150px; border: 2px solid var(--g2); background: rgba(0, 30, 0, .3); border-radius: 4px; overflow: hidden; }
-#thr-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 65%; background: rgba(120, 255, 140, .55); }
-#thr-label { position: absolute; left: -62px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--g); width: 56px; text-align: right; pointer-events: none; }
+.tbtn.small { width: 40px; height: 40px; font-size: 13px; }
+.tbtn.down { background: rgba(120, 255, 140, .45); transform: scale(.94); }
+.tbtn .cnt { position: absolute; right: -2px; top: -4px; min-width: 20px; padding: 1px 5px; border-radius: 10px; background: rgba(0, 20, 5, .85); border: 1px solid var(--g2); color: #e4f6ea; font: 700 12px/16px Rajdhani, sans-serif; font-style: normal; text-align: center; pointer-events: none; }
+.tbtn { position: absolute; }
+/* grappe de droite : tir au pouce, missile à sa gauche, leurres au-dessus, bombe en diagonale */
+#b-gun { right: var(--sr); bottom: 18px; }
+#b-missile { right: calc(var(--sr) + var(--bg) + var(--gap)); bottom: 22px; }
+#b-flare { right: calc(var(--sr) + (var(--bg) - var(--bn)) / 2); bottom: calc(18px + var(--bg) + var(--gap)); }
+#b-bomb { right: calc(var(--sr) + var(--bg) + var(--gap) - 6px); bottom: calc(22px + var(--bn) + var(--gap)); }
+#b-cam { left: 50%; top: max(10px, env(safe-area-inset-top)); margin-left: 12px; }
+#b-pause { left: 50%; top: max(10px, env(safe-area-inset-top)); margin-left: -52px; }
+/* manette des gaz : bord gauche, au-dessus du joystick, hors du radar */
+#throttle { left: calc(var(--sl) + clamp(104px, 30vh, 150px) + 26px); bottom: 22px; top: auto; width: 30px; height: clamp(80px, 22vh, 130px); border: 2px solid var(--g2); background: rgba(0, 30, 0, .3); border-radius: 8px; overflow: visible; }
+#thr-fill { border-radius: 6px; position: absolute; left: 0; right: 0; bottom: 0; height: 65%; background: rgba(120, 255, 140, .55); }
+#thr-label { position: absolute; left: 36px; bottom: 0; top: auto; transform: none; font-size: 11px; color: var(--g); width: 56px; text-align: left; pointer-events: none; }
 #keyhelp { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 11px; color: rgba(220, 240, 230, .55); white-space: nowrap; }
 
 /* ---------- écrans ---------- */
@@ -91,9 +96,8 @@ h2 { font-size: 32px; margin: 0 0 8px; letter-spacing: 3px; }
 
 @media (max-height: 460px) {
   #radar { width: 96px; height: 96px; } #mission { font-size: 10px; } #status { width: 92px; padding: 4px; } #jeticon { width: 40px; height: 40px; }
-  #stick { width: 120px; height: 120px; bottom: 14px; } #knob { left: 34px; top: 34px; width: 52px; height: 52px; }
-  .tbtn { width: 48px; height: 48px; } .tbtn.big { width: 58px; height: 58px; }
-  #throttle { top: 150px; height: 110px; } .panel { padding: 4px; } h1 { font-size: 30px; } .jet { padding: 6px 10px; }
+  #knob { left: 50%; top: 50%; margin: -26px 0 0 -26px; width: 52px; height: 52px; }
+  .panel { padding: 4px; } h1 { font-size: 30px; } .jet { padding: 6px 10px; }
 }
 
 /* =====================================================================
