@@ -16,20 +16,24 @@ Warplane/
 ├── .gitignore              # exclut corvid.glb (licence)
 ├── assets/                 # généré par tools/build_assets.py (non versionné ici)
 │   ├── models/             # mig23.bin/json, corvid.glb, bomb.gltf/bin, cannon.bin/json
-│   └── textures/           # JPG 1024 (MiG, canon)
+│   │   └── space/          # vaisseaux + stations GLB (CC-BY)
+│   └── textures/           # JPG 1024 (MiG, canon), sky/, water/
 ├── test/sim.test.mjs       # tests de simulation (Node)
 ├── tools/                  # conversion des modèles (Python)
 │   ├── build_assets.py     # pipeline complet archives → assets/
 │   ├── un7z.py             # extracteur 7z (LZMA/LZMA2)
 │   ├── fbx.py              # parseur FBX binaire
-│   └── convert_mig.py      # FBX → binaire par matériau
+│   ├── convert_mig.py      # FBX → binaire par matériau
+│   └── convert_space.py    # OBJ → GLB (vaisseaux, stations spatiales)
 └── src/
     ├── main.js             # démarrage, menu, boucle de jeu
+    ├── story/campaign.js   # chapitres 1-8 : briefing, objectifs, radio, progression
     ├── utils/math.js       # vecteurs, quaternions, RNG
     ├── sim/                # LOGIQUE (sans rendu)
     │   ├── aircraft.js     # modèle de vol, définition des avions
     │   ├── terrain.js      # îles (fonction de hauteur partagée)
-    │   └── world.js        # entités, armes, IA, missions, niveaux
+    │   ├── world.js        # entités, armes, IA, missions, niveaux
+    │   └── campaign_sim.js # mise en place des chapitres, vagues, objectifs, radio
     ├── render/             # THREE.JS
     │   ├── view.js         # synchro sim → scène, caméras, effets
     │   ├── scene.js        # ciel, océan, îles, nuages, météo
@@ -50,6 +54,8 @@ Warplane/
 | 4 | Menu, sons, sauvegarde locale | fait |
 | 5 | Décollage/appontage, hangar étendu, pluie, LOD mobile | à faire |
 | 6 | Tests visuels navigateur, équilibrage, déploiement | à faire |
+| 7 | Campagne Phase 1 (chapitres 1-8, aliens, briefings, radio) | fait (non vérifié visuellement) |
+| 8 | Phase 2 spatiale (chapitres 9-15) | à faire |
 
 ## 4. Conventions techniques
 - Repère : Y haut, avant = +Z, gauche du pilote = +X ; unités = mètres.
@@ -58,4 +64,4 @@ Warplane/
 
 ## 5. Commandes
 Z/S tangage · Q/D roulis · A/E lacet · Maj/Ctrl gaz · Espace canon · F missile · B bombe · X leurres · C caméra · P pause · M son.
-Tactile : joystick, flèches lacet, curseur de gaz, boutons canon/missile/bombe/leurres/caméra. Manette : sticks + boutons.
+Tactile : joystick flottant (tangage + roulis + virage, plus de flèches de lacet), curseur de gaz, boutons canon/missile/bombe/leurres (compteurs de munitions), pause/caméra.

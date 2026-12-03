@@ -24,7 +24,23 @@ Voir `plan.md`. Principe : `src/sim/` (logique) ne connaît pas `src/render/` (T
 - HUD fidèle aux captures : radar, OBJECTIFS/TEMPS/POINTS, munitions, DMG, vitesse/altitude, cadre de verrouillage, alertes.
 - Tests de simulation (`npm test`) : conventions de commandes, IA, missions, niveaux.
 
+## Campagne PROJECT CORVID (Phase 1, chapitres 1 à 8) — ajoutée le 2026-12-03
+- Histoire : `HISTOIRE_PROJECT.md`. Données : `src/story/campaign.js` (briefing, objectif, dialogues radio, débriefing, déblocages, progression).
+- Simulation : `src/sim/campaign_sim.js` (mise en place du chapitre, vagues, objectifs `recon` / `intercept` / `defend` / `salvage` / `capture` / `launch`, radio) ; `World({chapter})`, `failMission()`, `completeChapter()`.
+- Ennemis aliens : chasseurs (`kind:'jet'`, `faction:'alien'`, `ALIEN_JET`, IA `raid` qui attaque la base puis le joueur), tourelles (`cannon` avec `turret:true`), vaisseaux-mères et épave (`mothership`, `derelict`), noyaux Aether (`cache`), base / ville à défendre.
+- Rendu : modèles GLB `assets/models/space/*` via `assets.spaceModel(nom, longueur)` (repli procédural si absents). `SPACE_FLIP` dans `assets.js` inverse l'orientation d'un modèle qui volerait à reculons.
+- UI : briefing / débriefing / dialogues radio en vol / liste des chapitres (menu « Missions ») / progression en localStorage (`warplane.progress`). Le FSW-1 Corvid est débloqué par le chapitre 4 (en campagne). « Mode survie » = anciens niveaux infinis.
+- Tests : `npm test` couvre les 8 chapitres (démarrage, achèvement, échec de la défense).
+- **Non vérifié visuellement** : échelle/orientation des vaisseaux aliens, lisibilité des caches, équilibrage de la difficulté.
+
+## Commandes tactiles (refonte 2026-12-03)
+- Joystick **flottant** : il apparaît sous le pouce dans la moitié gauche de l'écran (`#stickzone`) et pilote tangage + roulis + virage coordonné (yaw = 0,6 × x). Zone morte 7 %, courbe progressive. Les boutons de lacet ◀ ▶ ont été supprimés.
+- Grappe de tir au pouce droit (tir, missile, bombe, leurres) avec compteurs de munitions sur les boutons ; le bouton missile clignote en rouge quand la cible est verrouillée ; vibration au toucher. Pause + caméra en haut au centre ; gaz sur le bord droit sous le panneau d'état.
+- Tailles en `vh` (variable `--bs`) : aucun chevauchement vérifié à 844×390, 667×375 et 1280×720.
+
 ## Fonctionnalités restantes
+- Phase 2 (chapitres 9 à 15, guerre spatiale) : ciel étoilé / skyboxes (`assets/textures/sky/`), vaisseaux et stations spatiales comme ennemis et objectifs, eau portée en Three.js (shaders Godot Infinite Ocean / PSX Ocean).
+- Page de crédits CC-BY détaillée (Viktor Hahn) : mention ajoutée dans « Crédits & histoire ».
 - Décollage / appontage sur le porte-avions (le porte-avions est pour l'instant un obstacle/décor).
 - Hangar avec plus d'avions et d'armes, achats/progression.
 - Pluie, foudre visuelle, réflexions de l'océan plus poussées, LOD pour mobiles bas de gamme.
@@ -50,6 +66,7 @@ Aucune pour le jeu (Three.js via CDN). Outils : Python 3 + Pillow ; Node ≥ 18 
 
 ## Commandes importantes
 - `python3 tools/build_assets.py <dossier_archives>` : génère `assets/` (nécessite les archives d'origine).
+- `python3 tools/convert_space.py <dossier_extrait> assets/models/space` : OBJ + PNG → GLB légers (vaisseaux, stations).
 - `npm start` (ou `python3 -m http.server 8080`) puis ouvrir http://localhost:8080
 - `npm test` : tests de simulation.
 
@@ -60,12 +77,14 @@ Aucune.
 - **FSW-1 Corvid** (@GodTrigger0) : usage en jeu autorisé, mais **redistribution interdite** (fichiers bruts ou modifiés, même gratuite).
   Le dossier `assets/` est donc dans `.gitignore` (il se régénère avec `tools/build_assets.py`) ; ne pas publier le Corvid sur un dépôt public.
 - MiG-23, canon HPJ, bombe GBU-12 : licence non vérifiée — à contrôler avant toute publication des modèles.
+- **Assets spatiaux** : vaisseaux et stations de Viktor Hahn, **CC-BY 4.0** (attribution obligatoire). Skyboxes PSX (sampler) : usage en jeu OK, redistribution comme assets interdite. Ciels AllSkyFree (Infinite Ocean) et texture d'eau PSX Ocean : licence non précisée.
+- ⚠ Le dépôt est **public** et `assets/` y a été déposé via l'interface web (contourne `.gitignore`), `corvid.glb` compris : à retirer ou héberger ailleurs (décision en attente d'Alec).
 
 ## État actuel
 Code complet (sim + rendu + HUD + audio + commandes) ; tests de sim OK ; smoke test du rendu OK avec un faux Three.js ;
 rendu réel non testé visuellement. Code source poussé sur GitHub (sans `assets/`). GitHub Pages activé par Alec pour les tests : sans `assets/`, le jeu utilise des avions simplifiés (repli automatique).
 
 ## Prochaines étapes
-1. Tester dans un navigateur (PC + mobile), corriger les éventuels défauts visuels.
+1. Tester la campagne dans un navigateur (PC + mobile) : échelle/orientation des vaisseaux aliens, équilibrage, lisibilité HUD.
 2. Ajouter le décollage/appontage, plus d'avions, pluie.
 3. Déployer (VPS / Render / GitHub Pages) avec les assets locaux.

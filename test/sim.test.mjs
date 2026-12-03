@@ -97,5 +97,41 @@ function autopilot(w, inp) {
   ok(w.player.alive && w.player.hp === w.player.maxHp, 'vol libre : aucun dégât subi');
 }
 
+
+// 5) Campagne : chaque chapitre démarre, reste numériquement sain et peut être terminé
+{
+  const { CHAPTERS, complete, newProgress, nextChapter, isUnlocked } = await import('../src/story/campaign.js');
+  ok(CHAPTERS.length === 8, 'campagne : 8 chapitres (Phase 1)');
+  let prog = newProgress();
+  ok(nextChapter(prog).id === 1 && !isUnlocked(prog, 2), 'progression : chapitre 1 puis verrouillage du 2');
+  prog = complete(prog, CHAPTERS[3], 1234);
+  ok(prog.jets.includes('corvid'), 'chapitre 4 débloque le FSW-1 Corvid');
+  for (const ch of CHAPTERS) {
+    const w = new World({ seed: 5, chapter: ch, jet: 'mig23' });
+    ok(w.mode === 'campaign' && w.obj && w.obj.type === ch.objective.type, `ch.${ch.id} ${ch.title} : objectif ${ch.objective.type} initialisé`);
+    w.player.hp = w.player.maxHp = 1e9;
+    let cleared = null;
+    for (let i = 0; i < 60 * 150 && !cleared; i++) {
+      const pl = w.player.ac, o = ch.objective;
+      if (o.type === 'recon') { const m = w.entities.find((e) => e.kind === 'mothership' && !e.scanned); if (m) { pl.pos.x = m.pos.x - 500; pl.pos.y = m.pos.y + 300; pl.pos.z = m.pos.z - 400; } }
+      else if (o.type === 'salvage') { const c = w.entities.find((e) => e.kind === 'cache'); if (c) { pl.pos.x = c.pos.x; pl.pos.y = c.pos.y; pl.pos.z = c.pos.z; } }
+      else if (o.type === 'intercept') { pl.pos.x = 0; pl.pos.z = 0; pl.pos.y = 900; for (const e of w.entities) if (e.kind === 'jet' && e.alive) w.damage(e, 999, true); }
+      else if (o.type === 'capture') { for (const e of w.entities) if (e.turret && e.alive) w.damage(e, 999, true); pl.pos.x = w.derelict.pos.x + 300; pl.pos.y = 300; pl.pos.z = w.derelict.pos.z + 500; }
+      else if (o.type === 'launch') { pl.pos.y = 6900; }
+      else if (o.type === 'defend') { pl.pos.x = 0; pl.pos.z = 0; pl.pos.y = 900; w.cs.t += 0.5; }
+      w.step(1 / 60, { pitch: 0, roll: 0, yaw: 0, throttle: 0.6 });
+      for (const e of w.events) if (e.t === 'clear') cleared = e;
+      w.events = [];
+    }
+    ok(cleared && cleared.chapter === ch.id && w.state === 'clear', `ch.${ch.id} : objectif accompli -> état clear`);
+  }
+  // Une base non défendue finit par tomber (échec de mission)
+  const w = new World({ seed: 9, chapter: CHAPTERS[1], jet: 'mig23' });
+  w.player.hp = w.player.maxHp = 1e9; w.baseEnt.hp = 10;
+  let dead = null;
+  for (let i = 0; i < 60 * 120 && !dead; i++) { w.player.ac.pos.x = -4000; w.player.ac.pos.z = -4000; w.player.ac.pos.y = 900; w.step(1 / 60, { throttle: 0.5 }); for (const e of w.events) if (e.t === 'dead') dead = e; w.events = []; }
+  ok(dead && /base/i.test(dead.reason), 'défense : base détruite -> échec de mission (' + (dead && dead.reason) + ')');
+}
+
 console.log(fails ? `\n${fails} ECHEC(S)` : '\nTOUT EST OK');
 process.exit(fails ? 1 : 0);

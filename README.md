@@ -16,12 +16,17 @@ Jeu de guerre aérienne dans le navigateur (mobile + PC), en JavaScript pur + Th
    ```
 3. Ouvrir http://localhost:8080 (connexion internet requise pour charger Three.js depuis le CDN).
 
+## Campagne PROJECT CORVID
+Le bouton principal lance la campagne (Phase 1, chapitres 1 à 8 : briefing, objectifs, dialogues radio, débriefing).
+La progression est sauvegardée dans le navigateur ; le FSW-1 Corvid se débloque au chapitre 4. « Mode survie » = niveaux infinis.
+Les chapitres 9 à 15 (Phase 2, guerre spatiale) sont à venir. Histoire complète : `HISTOIRE_PROJECT.md`.
+
 ## Commandes
 | Action | Clavier (AZERTY / QWERTY) | Tactile |
 |---|---|---|
-| Tangage | Z/S · W/S ou ↑/↓ | joystick |
+| Tangage | Z/S · W/S ou ↑/↓ | joystick flottant (moitié gauche de l'écran) |
 | Roulis | Q/D · A/D ou ←/→ | joystick |
-| Lacet | A/E · Q/E | flèches ◀ ▶ |
+| Lacet | A/E · Q/E | joystick (gauche/droite = roulis + virage) |
 | Gaz | Maj / Ctrl | curseur à droite |
 | Canon | Espace | bouton canon |
 | Missile (verrouillage auto) | F ou Entrée | bouton missile |
@@ -36,7 +41,8 @@ npm test      # simulation : conventions de commandes, IA, missions, niveaux
 
 ## Licences des modèles
 - **FSW-1 Corvid** (@GodTrigger0) : utilisable dans un jeu, mais il est **interdit de redistribuer** ses fichiers (bruts ou modifiés).
-  Tout le dossier `assets/` est exclu de ce dépôt (`.gitignore`) : ne publie pas le Corvid dans un dépôt public.
+  Tout le dossier `assets/` est exclu de ce dépôt (`.gitignore`) : ne publie pas le Corvid dans un dépôt public. ⚠ Si `assets/models/corvid.glb` est déjà présent dans un dépôt public, retire-le.
 - MiG-23, canon HPJ, bombe GBU-12 : vérifie leur licence avant de publier les fichiers convertis.
+- Vaisseaux et stations spatiales : Viktor Hahn, **CC-BY 4.0** (attribution dans les crédits du jeu). Skyboxes PSX : usage en jeu OK, redistribution comme assets interdite. Ciels AllSkyFree / eau PSX Ocean : licence non précisée.
 
 Voir `plan.md` (structure) et `RAPPORT.md` (état du projet).

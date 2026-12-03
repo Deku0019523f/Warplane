@@ -277,3 +277,47 @@ export function buildFlareMesh() {
   sp.scale.set(14, 14, 1);
   return sp;
 }
+
+// ----------------------------------------------------------------- campagne
+export function buildBase() {
+  const b = new MeshBuilder();
+  b.box(130, 1, 90, 0x55595c, 0, 0.5, 0);          // dalle
+  for (const x of [-30, 0, 30]) { b.box(24, 9, 40, 0x9a9a8c, x, 5.5, -8); b.prism([[-6, 9], [6, 9], [0, 13]], x - 12, x + 12, 0x6f7566, 'x'); }
+  b.box(8, 34, 8, 0xb8bcc0, 0, 17, 28); b.box(14, 5, 14, 0x3a6a8a, 0, 36, 28); b.cyl(0.4, 0.4, 14, 0x333333, 0, 46, 28, 'y', 6);
+  b.box(8, 0.4, 70, 0x3a3a3a, 50, 1, 0);           // piste
+  return new THREE.Mesh(b.build(), vcMat());
+}
+
+export function buildCity() {
+  const b = new MeshBuilder();
+  b.box(260, 1, 220, 0x4d5156, 0, 0.5, 0);
+  let s = 7;
+  const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  for (let i = 0; i < 38; i++) {
+    const w = 14 + r() * 22, d = 14 + r() * 22, h = 20 + r() * 90, x = (r() - 0.5) * 230, z = (r() - 0.5) * 190;
+    const col = [0x7d8791, 0x9aa4ac, 0x6b7680, 0xa9a39a][i % 4];
+    b.box(w, h, d, col, x, h / 2 + 1, z); b.box(w * 0.8, 3, d * 0.8, 0x2b3037, x, h + 2.5, z);
+  }
+  return new THREE.Mesh(b.build(), vcMat());
+}
+
+export function buildCache() {
+  const g = new THREE.Group();
+  const b = new MeshBuilder();
+  b.geo(new THREE.OctahedronGeometry(14, 0), 0x6ef2ff, 0, 0, 0, 0, 0, 0, 0.7, 1.15, 0.7);
+  g.add(new THREE.Mesh(b.build(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })));
+  const tex = glowTexture('rgba(210,255,255,1)', 'rgba(60,200,255,0.55)');
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+  sp.scale.set(120, 120, 1); g.add(sp);
+  return g;
+}
+
+// Replis procéduraux quand les GLB spatiaux sont absents.
+export function buildAlienShip(length = 400, tint = 0x5a4a7a) {
+  const b = new MeshBuilder();
+  const L = length / 2;
+  b.prism([[-0.16 * L, -L], [0.16 * L, -L], [0.34 * L, -0.2 * L], [0.2 * L, 0.7 * L], [0, L], [-0.2 * L, 0.7 * L], [-0.34 * L, -0.2 * L]], -0.07 * L, 0.07 * L, tint);
+  b.box(0.5 * L, 0.05 * L, 0.5 * L, 0x2a2438, 0, 0.09 * L, -0.1 * L);
+  b.sphere(0.05 * L, 0x66e0ff, 0, 0.05 * L, 0.5 * L, 1, 1, 2);
+  return new THREE.Mesh(b.build(), vcMat());
+}
