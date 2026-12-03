@@ -32,6 +32,7 @@
       <div>TEMPS : <b id="time">30:00:00</b></div>
       <div>POINTS : <b id="points">000000</b></div>
       <div id="levelinfo">NIVEAU 1</div>
+      <div id="objline"></div>
     </div>
   </div>
 
@@ -49,6 +50,7 @@
   <div id="altbox" class="tape">ALT <b id="alt">0</b></div>
   <div id="lockbox" class="hidden"><span id="lock-label"></span></div>
   <div id="msg"></div>
+  <div id="radio"><b id="radio-who"></b><span id="radio-text"></span></div>
   <div id="warn"></div>
   <div id="floaters"></div>
   <div id="vignette"></div>
@@ -148,14 +150,13 @@
 
   <!-- ===== Commandes tactiles ===== -->
   <div id="touch">
+    <div id="stickzone"></div>
     <div id="stick"><div id="knob"></div></div>
-    <div id="yaw-l" class="tbtn arrow">◀</div>
-    <div id="yaw-r" class="tbtn arrow">▶</div>
     <div id="b-gun" class="tbtn big"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="20" rx="2"/><rect x="4" y="6" width="3" height="12"/><rect x="17" y="6" width="3" height="12"/></svg></div>
-    <div id="b-missile" class="tbtn big ring"><svg viewBox="0 0 24 24"><path d="M12 1l2.5 7v8l3.5 5v2l-5-1.5-1 3-1-3-5 1.5v-2l3.5-5V8z"/></svg></div>
-    <div id="b-bomb" class="tbtn"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="5.5" ry="9"/><rect x="10" y="1" width="4" height="4"/></svg></div>
-    <div id="b-flare" class="tbtn"><svg viewBox="0 0 24 24"><path d="M12 2l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/></svg></div>
-    <div id="b-cam" class="tbtn"><svg viewBox="0 0 24 24"><rect x="2" y="8" width="8" height="10" rx="2"/><rect x="14" y="8" width="8" height="10" rx="2"/><rect x="9" y="11" width="6" height="3"/></svg></div>
+    <div id="b-missile" class="tbtn big ring"><svg viewBox="0 0 24 24"><path d="M12 1l2.5 7v8l3.5 5v2l-5-1.5-1 3-1-3-5 1.5v-2l3.5-5V8z"/></svg><i class="cnt" id="c-missile"></i></div>
+    <div id="b-bomb" class="tbtn"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="5.5" ry="9"/><rect x="10" y="1" width="4" height="4"/></svg><i class="cnt" id="c-bomb"></i></div>
+    <div id="b-flare" class="tbtn"><svg viewBox="0 0 24 24"><path d="M12 2l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/></svg><i class="cnt" id="c-flare"></i></div>
+    <div id="b-cam" class="tbtn small"><svg viewBox="0 0 24 24"><rect x="2" y="8" width="8" height="10" rx="2"/><rect x="14" y="8" width="8" height="10" rx="2"/><rect x="9" y="11" width="6" height="3"/></svg></div>
     <div id="b-pause" class="tbtn small">❚❚</div>
     <div id="throttle"><div id="thr-fill"></div><div id="thr-label">GAZ <b id="thr-val">65%</b></div></div>
   </div>
@@ -282,8 +283,9 @@
 
       <section id="sh-missions" class="hidden">
         <h3>MISSIONS &amp; CONTRATS</h3>
-        <p class="sub">Défis de l'Aether et missions de renseignement.</p>
-        <p class="locked">Aucun contrat disponible pour le moment — bientôt.</p>
+        <p class="sub">Campagne PROJECT CORVID — choisissez un chapitre débloqué.</p>
+        <div id="chapters"></div>
+        <div class="ch-actions"><button class="ghost" id="survival">MODE SURVIE (niveaux infinis)</button><button class="ghost" id="reset-progress">Réinitialiser la progression</button></div>
       </section>
 
       <section id="sh-archives" class="hidden">
@@ -302,7 +304,7 @@
         <h3>CRÉDITS &amp; HISTOIRE</h3>
         <p><b>2089.</b> Des centaines de vaisseaux inconnus apparaissent dans l'atmosphère terrestre. Ils ne tirent pas : ils observent. Puis une opération clandestine pour s'emparer du Noyau Aether, leur source d'énergie, déclenche la guerre. Le programme CORVID est créé pour leur résister, et vous en êtes le pilote d'élite.</p>
         <p class="sub">Saga en trois saisons : Earthfall · Corvid Rising · Beyond the Stars.</p>
-        <p class="small">Modèles 3D : FSW-1 Corvid (@GodTrigger0), MiG-23, canon HPJ, bombe GBU-12. Moteur : Three.js. Voir le README pour les licences.</p>
+        <p class="small">Modèles 3D : FSW-1 Corvid (@GodTrigger0), MiG-23, canon HPJ, bombe GBU-12. Vaisseaux et stations spatiales : Viktor Hahn, licence CC-BY 4.0. Moteur : Three.js. Voir le README pour les licences.</p>
       </section>
 
       <section id="sh-quit" class="hidden">
@@ -312,6 +314,30 @@
         <button class="ghost" id="quit-no">RESTER</button>
       </section>
     </div>
+  </div>
+</div>
+
+<div id="briefing" class="overlay hidden">
+  <div class="panel story">
+    <p class="kicker" id="br-kicker"></p>
+    <h2 id="br-title"></h2>
+    <p class="sub" id="br-mission"></p>
+    <div id="br-text"></div>
+    <p class="obj">OBJECTIF : <b id="br-obj"></b></p>
+    <button id="br-go" class="cta">DÉCOLLER</button>
+    <button id="br-cancel" class="ghost">Retour</button>
+  </div>
+</div>
+
+<div id="debrief" class="overlay hidden">
+  <div class="panel story">
+    <p class="kicker" id="db-kicker">MISSION ACCOMPLIE</p>
+    <h2 id="db-title"></h2>
+    <div id="db-text"></div>
+    <p class="big">Score <b id="db-score">0</b> · Temps <b id="db-time">0</b> s · Blindage <b id="db-hp">0</b> %</p>
+    <p class="unlock hidden" id="db-unlock"></p>
+    <button id="db-next" class="cta">CHAPITRE SUIVANT</button>
+    <button id="db-menu" class="ghost">Menu</button>
   </div>
 </div>
 
