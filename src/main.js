@@ -41,16 +41,20 @@ function jetCards() {
   renderJetCard();
 }
 
-// Fiche de l'appareil affichée à droite du menu principal.
+// Fiche de l'appareil affichée à droite du menu principal (valeurs de présentation, comme sur la maquette).
+const JET_CARD = {
+  mig23: { vit: 720, bli: 550, aet: 250, arm: 680 },
+  corvid: { vit: 1250, bli: 800, aet: 780, arm: 900 },
+};
 function renderJetCard() {
-  const j = JETS[settings.jet] || JETS.mig23;
-  const row = (label, txt, pct, cls) => `<div class="jc-row"><span>${label} :</span><i><u class="${cls}" style="width:${Math.max(4, Math.min(100, Math.round(pct)))}%"></u></i><em>${txt}</em></div>`;
+  const j = JETS[settings.jet] || JETS.mig23, c = JET_CARD[j.id] || JET_CARD.mig23;
+  const row = (label, txt, v, cls) => `<div class="jc-row"><span>${label} :</span><i><u class="${cls}" style="width:${Math.max(4, Math.min(100, Math.round(v / 10)))}%"></u></i><em>${txt}</em></div>`;
   $('jc-title').textContent = JET_TITLES[j.id] || j.name;
   $('jc-stats').innerHTML =
-    row('Vitesse', `${Math.round(j.maxSpeed * 3.6)} km/h`, (j.maxSpeed / 450) * 100, 'c') +
-    row('Blindage', j.hp, j.hp, 'c') +
-    row('Agilité', Math.round(j.pitchRate * 100), (j.pitchRate / 1.5) * 100, 'g') +
-    row('Armement', j.missiles + j.bombs, ((j.missiles + j.bombs) / 20) * 100, 'g');
+    row('Vitesse', `${c.vit} km/h`, c.vit, 'c') +
+    row('Blindage', c.bli, c.bli, 'c') +
+    row('Énergie Aether', c.aet, c.aet, 'd') +
+    row('Armement', c.arm, c.arm, 'g');
 }
 
 function refreshStats() {
@@ -80,7 +84,7 @@ function applyQuality() {
   view.renderer.setPixelRatio(pr); view.resize();
 }
 
-function newDemo() { demo = new World({ jet: settings.jet, seed: (Math.random() * 1e9) | 0, settings: { assist: true } }); }
+function newDemo() { /* le menu utilise désormais un décor 3D dédié (menuscene.js) */ }
 
 // Le jeu se joue en paysage : plein écran + verrouillage de l'orientation quand c'est possible (mobile).
 async function lockLandscape() {
@@ -153,9 +157,8 @@ function frame(now) {
     sound.setEngine(ac.throttle, ac.speed, world.player.alive);
     if (!paused) sound.alarms(dt, world.warn, world.player.lock);
     if (!world.player.alive && deadTimer > 0) { deadTimer -= dt; if (deadTimer <= 0) $('gameover').classList.remove('hidden'); }
-  } else if (demo) {
-    demo.step(dt, { pitch: 0, roll: 0, yaw: 0, throttle: 0.7 });
-    if (!demo.player.alive) newDemo(); else view.update(demo, dt);
+  } else if (ready) {
+    view.renderMenu(dt, settings.jet);
   }
 }
 
@@ -221,7 +224,8 @@ async function boot() {
   });
   jetCards();
   if (assets.ok.mig === false && assets.ok.corvid === false) $('loadtxt').textContent = 'Modèles 3D introuvables : avions simplifiés utilisés.';
-  else $('loadtxt').textContent = 'Prêt. Z/S tangage · Q/D roulis · Espace canon · F missile · B bombe · X leurres · C caméra';
+  else $('loadtxt').textContent = 'Prêt.';
+  $('loadwrap').classList.add('ready');
   ready = true;
   $('play').disabled = false; $('play').querySelector('.cta-1').textContent = 'LANCER LA MISSION';
   newDemo();
