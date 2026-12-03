@@ -6,6 +6,7 @@ import { JETS } from './sim/aircraft.js';
 import { Input } from './controls/input.js';
 import { HUD } from './ui/hud.js';
 import { Sound } from './audio/audio.js';
+import { CHAPTERS, UPCOMING, SEASONS, chapterById, newProgress, nextChapter, isUnlocked, complete } from './story/campaign.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -23,6 +24,9 @@ const input = new Input();
 const sound = new Sound();
 let running = false, paused = false, last = performance.now(), deadTimer = 0;
 let mode = 'mission', ready = false, toastT = 0;
+let progress = Object.assign(newProgress(), store.get('progress', {}));
+let currentChapter = null, debriefT = 0, pendingClear = null;
+const saveProgress = () => store.set('progress', progress);
 const assets = new Assets();
 
 // ---------------------------------------------------------------- menu
@@ -33,7 +37,8 @@ function jetCards() {
     const c = document.createElement('div');
     c.className = 'jet' + (settings.jet === j.id ? ' sel' : '') + (loaded ? '' : ' off');
     const st = (l, v) => `<div class="stat"><span>${l}</span><i><u style="width:${v}%"></u></i></div>`;
-    c.innerHTML = `<b>${JET_TITLES[j.id] || j.name}</b><small>${loaded ? j.desc : j.desc + ' (modèle simplifié)'}</small>` +
+    const lockedC = !progress.jets.includes(j.id);
+    c.innerHTML = `<b>${JET_TITLES[j.id] || j.name}</b><small>${loaded ? j.desc : j.desc + ' (modèle simplifié)'}${lockedC ? ' — campagne : débloqué au chapitre 4 (vol libre : disponible)' : ''}</small>` +
       st('Vitesse', Math.round((j.maxSpeed / 450) * 100)) + st('Agilité', Math.round((j.pitchRate / 1.5) * 100)) + st('Armure', j.hp) + st('Missiles', Math.round((j.missiles / 16) * 100));
     c.onclick = () => { settings.jet = j.id; saveSettings(); jetCards(); newDemo(); };
     box.appendChild(c);
@@ -96,13 +101,17 @@ async function lockLandscape() {
   } catch { /* non supporté : l'écran « tournez votre appareil » prend le relais */ }
 }
 
-function startGame(m) {
+function startGame(m, chapter = null) {
   if (!ready) { toast('Chargement en cours…'); return; }
   if (m) mode = m;
+  currentChapter = m === 'campaign' ? chapter : null;
+  debriefT = 0; pendingClear = null;
+  $('briefing').classList.add('hidden'); $('debrief').classList.add('hidden');
   lockLandscape();
   sound.init(); sound.setEnabled(settings.sound);
   input.invert = settings.invert;
-  world = new World({ jet: settings.jet, settings: { assist: settings.assist }, mode });
+  const jet = currentChapter && !progress.jets.includes(settings.jet) ? 'mig23' : settings.jet;
+  world = new World({ jet, settings: { assist: settings.assist }, mode, chapter: currentChapter });
   demo = null; running = true; paused = false; deadTimer = 0;
   closeSheet();
   $('menu').classList.add('hidden'); $('gameover').classList.add('hidden'); $('pause').classList.add('hidden');
@@ -110,16 +119,68 @@ function startGame(m) {
 }
 
 function toMenu() {
+  $('briefing').classList.add('hidden'); $('debrief').classList.add('hidden'); debriefT = 0; pendingClear = null; updateCta();
   running = false; paused = false; world = null; hud.show(false);
   $('gameover').classList.add('hidden'); $('pause').classList.add('hidden'); $('menu').classList.remove('hidden');
   newDemo(); showBest(); refreshStats();
 }
 
+function best_check(score) { const best = store.get('best', 0); if (score > best) store.set('best', score); }
+
 function showBest() { const b = store.get('best', 0); $('best').textContent = b ? `Meilleur score : ${b}` : ''; }
 
 function setPaused(v) {
-  if (!running || (world && !world.player.alive)) return;
+  if (!running || (world && (!world.player.alive || world.state !== 'play'))) return;
   paused = v; $('pause').classList.toggle('hidden', !v);
+}
+
+// ---------------------------------------------------------------- campagne
+function updateCta() {
+  const c = nextChapter(progress);
+  $('play').querySelector('.cta-2').textContent = `CHAPITRE ${c.id} : ${c.title.toUpperCase()}`;
+}
+
+function openBriefing(ch) {
+  if (!ready) { toast('Chargement en cours…'); return; }
+  closeSheet();
+  const se = SEASONS[ch.season];
+  $('br-kicker').textContent = `SAISON ${se.id} : ${se.title} — ${ch.act.toUpperCase()}`;
+  $('br-title').textContent = `Chapitre ${ch.id} : ${ch.title}`;
+  $('br-mission').textContent = ch.mission;
+  $('br-text').innerHTML = ch.briefing.map((t) => `<p>${t}</p>`).join('');
+  $('br-obj').textContent = ch.objective.label;
+  $('br-go').onclick = () => startGame('campaign', ch);
+  $('briefing').classList.remove('hidden');
+}
+
+function renderChapters() {
+  const box = $('chapters'); box.innerHTML = '';
+  for (const ch of CHAPTERS) {
+    const open = isUnlocked(progress, ch.id), done = progress.done.includes(ch.id);
+    const b = document.createElement('button');
+    b.className = 'chap' + (done ? ' done' : '') + (open ? '' : ' lock');
+    b.innerHTML = `<b>${ch.id}. ${ch.title}<small>${ch.act} — ${ch.mission}</small></b><em>${done ? '✓ ' + fmt(progress.scores[ch.id] || 0) + ' pts' : open ? 'DISPONIBLE' : 'VERROUILLÉ'}</em>`;
+    if (open) b.onclick = () => openBriefing(ch);
+    box.appendChild(b);
+  }
+  for (const [n, t, m] of UPCOMING) {
+    const b = document.createElement('div'); b.className = 'chap lock';
+    b.innerHTML = `<b>${n}. ${t}<small>Phase 2 — ${m}</small></b><em>BIENTÔT</em>`; box.appendChild(b);
+  }
+}
+
+function showDebrief(ev) {
+  const ch = currentChapter; if (!ch) return;
+  const next = CHAPTERS.find((c) => c.id === ch.id + 1);
+  $('db-title').textContent = `Chapitre ${ch.id} : ${ch.title}`;
+  $('db-text').innerHTML = `<p>${ch.debrief}</p>`;
+  $('db-score').textContent = fmt(ev.score); $('db-time').textContent = ev.time; $('db-hp').textContent = ev.hp;
+  const un = $('db-unlock');
+  if (ev.unlocked) { un.textContent = `NOUVEL APPAREIL DÉBLOQUÉ : ${JET_TITLES[ev.unlocked] || ev.unlocked}`; un.classList.remove('hidden'); } else un.classList.add('hidden');
+  $('db-next').classList.toggle('hidden', !next);
+  $('db-next').onclick = () => { $('debrief').classList.add('hidden'); running = false; world = null; hud.show(false); openBriefing(next); };
+  $('db-menu').onclick = toMenu;
+  $('debrief').classList.remove('hidden');
 }
 
 function onEvent(ev, w) {
@@ -136,10 +197,20 @@ function onEvent(ev, w) {
     case 'hit': sound.play('hit', { dist }); break;
     case 'hurt': sound.play('hurt'); break;
     case 'kill': sound.play('kill'); break;
-    case 'clear': sound.play('clear'); break;
+    case 'clear':
+      sound.play('clear');
+      if (ev.chapter && currentChapter) {
+        const had = progress.jets.length;
+        progress = complete(progress, currentChapter, ev.score); saveProgress();
+        pendingClear = Object.assign({}, ev, { unlocked: progress.jets.length > had ? currentChapter.unlock : null });
+        debriefT = 4; best_check(ev.score);
+      }
+      break;
+    case 'pickup': case 'scan': sound.play('kill'); break;
+    case 'radio': sound.play('flare'); break;
     case 'dead': {
       const best = store.get('best', 0); if (w.score > best) store.set('best', w.score);
-      deadTimer = 2.2; $('go-reason').textContent = ev.reason; $('go-score').textContent = w.score; $('go-level').textContent = w.level;
+      deadTimer = 2.2; $('go-reason').textContent = ev.reason; $('go-score').textContent = w.score; $('go-level').textContent = w.chapter ? `CH.${w.chapter.id}` : w.level;
       break;
     }
     default: break;
@@ -156,7 +227,8 @@ function frame(now) {
     const ac = world.player.ac;
     sound.setEngine(ac.throttle, ac.speed, world.player.alive);
     if (!paused) sound.alarms(dt, world.warn, world.player.lock);
-    if (!world.player.alive && deadTimer > 0) { deadTimer -= dt; if (deadTimer <= 0) $('gameover').classList.remove('hidden'); }
+    if (debriefT > 0 && pendingClear) { debriefT -= dt; if (debriefT <= 0) { showDebrief(pendingClear); pendingClear = null; } }
+    if (world.state === 'dead' && deadTimer > 0) { deadTimer -= dt; if (deadTimer <= 0) $('gameover').classList.remove('hidden'); }
   } else if (ready) {
     view.renderMenu(dt, settings.jet);
   }
@@ -173,11 +245,11 @@ async function boot() {
 
   // Boutons du menu principal
   const acts = {
-    campaign: () => startGame('mission'),
+    campaign: () => openBriefing(nextChapter(progress)),
     free: () => startGame('free'),
     hangar: () => openSheet('hangar'),
     upgrade: () => openSheet('hangar'),
-    missions: () => openSheet('missions'),
+    missions: () => { renderChapters(); openSheet('missions'); },
     archives: () => openSheet('archives'),
     credits: () => openSheet('credits'),
     quit: () => openSheet('quit'),
@@ -209,7 +281,11 @@ async function boot() {
   input.handlers.camera = () => { if (running) view.cycleCamera(); };
   input.handlers.pause = () => { if (running) setPaused(!paused); };
   input.handlers.mute = () => { settings.sound = !settings.sound; saveSettings(); syncSound(); };
-  $('play').onclick = () => startGame('mission'); $('retry').onclick = () => startGame(mode); $('tomenu').onclick = toMenu;
+  $('play').onclick = () => openBriefing(nextChapter(progress));
+  $('retry').onclick = () => startGame(mode, currentChapter); $('tomenu').onclick = toMenu;
+  $('br-cancel').onclick = () => $('briefing').classList.add('hidden');
+  $('survival').onclick = () => startGame('mission');
+  $('reset-progress').onclick = () => { progress = newProgress(); saveProgress(); renderChapters(); updateCta(); jetCards(); toast('Progression réinitialisée'); };
   $('resume').onclick = () => setPaused(false); $('pause-menu').onclick = toMenu;
 
   // Jeu en paysage : on met en pause si l'appareil repasse en portrait.
@@ -227,7 +303,7 @@ async function boot() {
   else $('loadtxt').textContent = 'Prêt.';
   $('loadwrap').classList.add('ready');
   ready = true;
-  $('play').disabled = false; $('play').querySelector('.cta-1').textContent = 'LANCER LA MISSION';
+  $('play').disabled = false; $('play').querySelector('.cta-1').textContent = 'LANCER LA MISSION'; updateCta();
   newDemo();
   requestAnimationFrame(frame);
 }

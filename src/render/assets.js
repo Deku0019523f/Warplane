@@ -38,9 +38,13 @@ function geometriesFromBin(buf, total, parts) {
   });
 }
 
+// Modèles de vaisseaux convertis par tools/convert_space.py. Ajuster SPACE_FLIP si un vaisseau vole « à reculons ».
+export const SPACE_MODELS = ['carrier01', 'carrier03', 'corvette01', 'corvette03', 'cruiser01', 'cruiser03', 'destroyer01', 'destroyer03', 'frigate01', 'frigate03', 'gunboat'];
+export const SPACE_FLIP = new Set();
+
 export class Assets {
   constructor() {
-    this.mig = null; this.corvid = null; this.bomb = null; this.cannon = null; this.ok = {};
+    this.mig = null; this.corvid = null; this.bomb = null; this.cannon = null; this.space = {}; this.ok = {};
   }
 
   async load(progress = () => {}) {
@@ -49,6 +53,7 @@ export class Assets {
       ['corvid', () => this.loadCorvid()],
       ['bomb', () => this.loadBomb()],
       ['cannon', () => this.loadCannon()],
+      ['space', () => this.loadSpace()],
     ];
     let i = 0;
     for (const [name, fn] of steps) {
@@ -166,6 +171,32 @@ export class Assets {
     const geos = geometriesFromBin(buf, meta.total, meta.parts);
     const mat = new THREE.MeshLambertMaterial({ map: tex, color: 0x8d9a78 });
     this.cannon = { geos, parts: meta.parts, mat };
+  }
+
+  // ---------------------------------------------------------------- vaisseaux aliens / stations (CC-BY 4.0, Viktor Hahn)
+  async loadSpace() {
+    const loader = new GLTFLoader();
+    await Promise.all(SPACE_MODELS.map(async (name) => {
+      try {
+        const g = await loader.loadAsync(BASE + 'models/space/' + name + '.glb');
+        const box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+        g.scene.position.sub(c);
+        const wrap = new THREE.Group(); wrap.add(g.scene);
+        wrap.userData.size = size;
+        g.scene.traverse((o) => { if (o.isMesh && o.material) { o.material.side = THREE.DoubleSide; o.material.metalness = 0.35; o.material.roughness = 0.65; if (o.material.emissiveMap) o.material.emissiveIntensity = 1.6; } });
+        this.space[name] = wrap;
+      } catch { /* modèle absent : repli procédural */ }
+    }));
+    if (!Object.keys(this.space).length) throw new Error('aucun modèle spatial');
+  }
+
+  // Modèle spatial mis à l'échelle (longueur en mètres). null si absent. SPACE_FLIP : modèles dont le nez est en -Z.
+  spaceModel(name, length) {
+    const m = this.space[name]; if (!m) return null;
+    const sz = m.userData.size, k = length / Math.max(sz.x, sz.z);
+    const o = new THREE.Group(), c = m.clone(true);
+    c.scale.setScalar(k); if (SPACE_FLIP.has(name)) c.rotation.y = Math.PI;
+    o.add(c); return o;
   }
 
   // Instances -------------------------------------------------------------

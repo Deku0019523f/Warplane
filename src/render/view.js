@@ -93,6 +93,9 @@ export class View {
       case 'platform': o = P.buildPlatform(); break;
       case 'hangar': o = P.buildHangar(); break;
       case 'sam': o = P.buildSam(); break;
+      case 'base': o = P.buildBase(); break;
+      case 'city': o = P.buildCity(); break;
+      case 'cache': o = P.buildCache(); break;
       case 'missile-aam': o = P.buildMissile('aam'); break;
       case 'missile-sam': o = P.buildMissile('sam'); break;
       default: o = null;
@@ -101,7 +104,18 @@ export class View {
   }
 
   makeEntityObj(e) {
+    if (e.kind === 'jet' && e.faction === 'alien') {
+      const names = ['corvette01', 'corvette03', 'gunboat'];
+      const m = this.assets.spaceModel(names[e.id % 3], 16);
+      const o = m || P.buildAlienShip(16, 0x6a4a8a); o.rotation.order = 'XYZ';
+      const g = new THREE.Group(); g.add(o); g.rotation.order = 'XYZ'; return g;
+    }
     if (e.kind === 'jet') { const o = P.buildEnemyJet(e.id % 3); o.rotation.order = 'XYZ'; return o; }
+    if (e.kind === 'mothership') { const g = new THREE.Group(); g.add(this.assets.spaceModel('carrier01', 520) || P.buildAlienShip(520)); return g; }
+    if (e.kind === 'derelict') {
+      const g = new THREE.Group(); const m = this.assets.spaceModel('cruiser03', 420) || P.buildAlienShip(420, 0x4a4a52);
+      m.rotation.z = 0.12; g.add(m); return g;
+    }
     if (e.kind === 'cannon') {
       const c = this.assets.makeCannon();
       if (c) return c;
@@ -155,6 +169,8 @@ export class View {
         if (fl) for (const f of fl) { const s = 3.2 * (0.2 + e.ac.throttle); f.scale.set(s, s, 1); f.visible = e.alive; }
         if (e.alive && e.hp < e.maxHp * 0.5 && Math.random() < 0.6) this.fx.trail(e.pos.x, e.pos.y, e.pos.z, 3, 1.6, true);
         if (!e.alive) { this.fx.burn(e.pos.x, e.pos.y, e.pos.z, 7); }
+      } else if (e.kind === 'cache') {
+        o.rotation.y += dt * 1.5; o.position.y += Math.sin(this.time * 2 + e.id) * 4;
       } else if (e.kind === 'cannon') {
         o.rotation.y = e.yaw;
         const ud = o.userData;
