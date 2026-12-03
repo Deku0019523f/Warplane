@@ -13,7 +13,7 @@ export class HUD {
       missiles: $('n-missiles'), gun: $('n-gun'), bombs: $('n-bombs'), flares: $('n-flares'),
       dmgVal: $('dmg-val'), dmgBar: $('dmg-bar'), jet: $('jeticon'), speed: $('speed'), alt: $('alt'),
       lock: $('lockbox'), lockLabel: $('lock-label'), msg: $('msg'), warn: $('warn'), floaters: $('floaters'),
-      vignette: $('vignette'), cockpit: $('cockpit'), thrFill: $('thr-fill'), thrVal: $('thr-val'),
+      vignette: $('vignette'), bMissile: $('b-missile'), cMissile: $('c-missile'), cBomb: $('c-bomb'), cFlare: $('c-flare'), obj: $('objline'), radio: $('radio'), radioWho: $('radio-who'), radioTxt: $('radio-text'), cockpit: $('cockpit'), thrFill: $('thr-fill'), thrVal: $('thr-val'),
     };
     this.radar = $('radar'); this.rctx = this.radar.getContext('2d');
     this.msgT = 0; this.vigT = 0; this.sweep = 0;
@@ -26,6 +26,11 @@ export class HUD {
     clearTimeout(this.msgT); this.msgT = setTimeout(() => m.classList.remove('show'), ms);
   }
 
+  radio(who, text) {
+    const r = this.el.radio; this.el.radioWho.textContent = who; this.el.radioTxt.textContent = text;
+    r.classList.add('show'); clearTimeout(this.radioT); this.radioT = setTimeout(() => r.classList.remove('show'), 6500);
+  }
+
   floater(text) {
     const f = document.createElement('div'); f.className = 'floater'; f.textContent = text;
     f.style.marginLeft = `${(Math.random() - 0.5) * 120}px`;
@@ -34,9 +39,17 @@ export class HUD {
 
   event(ev) {
     switch (ev.t) {
-      case 'level': this.message(`NIVEAU ${ev.level} — ${(THEME_DEFS[ev.theme] || {}).label || ''}`, 3200); break;
+      case 'level':
+        if (ev.chapter) { this.message(`CHAPITRE ${ev.chapter.id}\n${ev.chapter.title.toUpperCase()}`, 3800); this.el.msg.style.whiteSpace = 'pre'; }
+        else this.message(`NIVEAU ${ev.level} — ${(THEME_DEFS[ev.theme] || {}).label || ''}`, 3200);
+        this.el.radio.classList.remove('show');
+        break;
+      case 'radio': this.radio(ev.who, ev.text); break;
+      case 'pickup': this.message(`NOYAU AETHER ${ev.n} / ${ev.of}`, 1800); break;
+      case 'scan': this.message('SCAN TERMINÉ', 1800); break;
+      case 'wave': if (ev.index > 1) this.message('NOUVELLE VAGUE ENNEMIE', 2200); break;
       case 'kill': this.floater(`+${ev.points}`); break;
-      case 'clear': this.message(ev.bonus ? `CIBLES DÉTRUITES\nBONUS TEMPS +${ev.bonus}` : 'CIBLES DÉTRUITES', 5000); this.el.msg.style.whiteSpace = 'pre'; break;
+      case 'clear': if (ev.chapter) { this.message('MISSION ACCOMPLIE', 4000); break; } this.message(ev.bonus ? `CIBLES DÉTRUITES\nBONUS TEMPS +${ev.bonus}` : 'CIBLES DÉTRUITES', 5000); this.el.msg.style.whiteSpace = 'pre'; break;
       case 'hurt': this.vigT = Math.min(1, 0.35 + ev.amount / 40); this.el.vignette.style.opacity = this.vigT; setTimeout(() => { this.el.vignette.style.opacity = 0; }, 220); break;
       default: break;
     }
@@ -49,8 +62,13 @@ export class HUD {
     const t = world.timeLeft;
     e.time.textContent = world.mode === 'free' ? 'LIBRE' : `${pad(t / 60, 2)}:${pad(t % 60, 2)}:${pad((t % 1) * 100, 2)}`;
     e.points.textContent = pad(world.score, 6);
-    e.level.textContent = world.mode === 'free' ? `VOL LIBRE — NIVEAU ${world.level}` : `NIVEAU ${world.level}`;
+    e.level.textContent = world.chapter ? `CH.${world.chapter.id} — ${world.chapter.title.toUpperCase()}` : world.mode === 'free' ? `VOL LIBRE — NIVEAU ${world.level}` : `NIVEAU ${world.level}`;
+    e.obj.textContent = world.obj ? `${world.obj.label}${world.obj.extra ? ' : ' + world.obj.extra : ''}` : '';
     e.missiles.textContent = pl.missiles; e.gun.textContent = pl.gunAmmo; e.bombs.textContent = pl.bombs; e.flares.textContent = pl.flares;
+    for (const [el, n] of [[e.cMissile, pl.missiles], [e.cBomb, pl.bombs], [e.cFlare, pl.flares]]) {
+      if (el.textContent !== String(n)) { el.textContent = n; el.classList.toggle('empty', n === 0); }
+    }
+    e.bMissile.classList.toggle('lockd', pl.lock.locked && pl.alive);
     const dmg = Math.round(100 - (pl.hp / pl.maxHp) * 100);
     e.dmgVal.textContent = `${dmg}%`; e.dmgBar.style.width = `${dmg}%`;
     const col = dmg > 75 ? '#ff5a4a' : dmg > 45 ? '#ffc24a' : '#8dff9a';
@@ -98,10 +116,12 @@ export class HUD {
     const pt = (x, z) => { const dx = x - pl.pos.x, dz = z - pl.pos.z; return [(dx * rx + dz * rz) * S, -(dx * fx + dz * fz) * S]; };
     const inR = (p) => Math.hypot(p[0], p[1]) < 118;
     for (const e of world.entities) {
-      if (!e.alive || e.kind === 'cannon') continue;
+      if (!e.alive || (e.kind === 'cannon' && !e.isTarget)) continue;
       const p = pt(e.pos.x, e.pos.z); if (!inR(p)) continue;
       const isLock = pl.lock.target === e;
-      c.fillStyle = e.ally ? '#ffffff' : e.kind === 'jet' ? '#ff5a4a' : e.kind === 'sam' ? '#ffc24a' : '#ffa040';
+      c.fillStyle = e.kind === 'cache' ? '#6ef2ff' : e.kind === 'mothership' || e.kind === 'derelict' ? '#b79cff' : e.ally ? '#ffffff' : e.kind === 'jet' ? (e.faction === 'alien' ? '#d77bff' : '#ff5a4a') : e.kind === 'sam' ? '#ffc24a' : '#ffa040';
+      if (e.kind === 'cache') { c.beginPath(); c.moveTo(p[0], p[1] - 6); c.lineTo(p[0] + 5, p[1]); c.lineTo(p[0], p[1] + 6); c.lineTo(p[0] - 5, p[1]); c.fill(); continue; }
+      if (e.kind === 'mothership' || e.kind === 'derelict') { c.strokeStyle = c.fillStyle; c.lineWidth = 2; c.beginPath(); c.arc(p[0], p[1], 7, 0, 7); c.stroke(); continue; }
       if (e.kind === 'jet') { c.beginPath(); c.moveTo(p[0], p[1] - 7); c.lineTo(p[0] + 6, p[1] + 6); c.lineTo(p[0] - 6, p[1] + 6); c.fill(); }
       else if (e.kind === 'sam') { c.beginPath(); c.moveTo(p[0], p[1] - 6); c.lineTo(p[0] + 6, p[1]); c.lineTo(p[0], p[1] + 6); c.lineTo(p[0] - 6, p[1]); c.fill(); }
       else c.fillRect(p[0] - 5, p[1] - 5, 10, 10);

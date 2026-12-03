@@ -22,6 +22,12 @@ export const ENEMY_JET = {
   pitchRate: 0.95, rollRate: 2.0, yawRate: 0.3, climbDrag: 100, hp: 100,
 };
 
+// Chasseurs aliens : plus rapides et plus agiles que les avions humains, mais moins blindés.
+export const ALIEN_JET = {
+  idleSpeed: 150, maxSpeed: 370, accel: 75, decel: 55, cornerSpeed: 210, stallSpeed: 60,
+  pitchRate: 1.15, rollRate: 2.5, yawRate: 0.4, climbDrag: 80, hp: 70,
+};
+
 export class Aircraft {
   constructor(params) {
     this.params = params;
