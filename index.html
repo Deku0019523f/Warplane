@@ -58,6 +58,7 @@
   <!-- cockpit (vue interne) : habitacle de MiG-23, turquoise, cadrans et viseur -->
   <div id="cockpit" class="hidden">
     <canvas id="cockpit-cv" width="1920" height="1080"></canvas>
+    <img id="reticle" alt="">
   </div>
 
   <!-- ===== Commandes tactiles ===== -->
@@ -86,8 +87,6 @@
       <span class="sep"></span>
       <span class="stat-item">CRÉDITS : <b class="amber" id="st-credits">24 800</b>
         <svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2" fill="#3a7a44" stroke="#9fd89a" stroke-width="1"/><circle cx="12" cy="12" r="3" fill="#cdeeb8"/></svg></span>
-      <span class="sep"></span>
-      <span class="stat-item">PILOTE : <b class="amber">ASP. KALEV</b> | UNITÉ CORVID <b class="amber">(Niv. 04)</b></span>
     </div>
     <button class="ibtn" id="btn-settings" aria-label="Réglages">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-dasharray="3.1 3.4"/></svg>
@@ -119,39 +118,33 @@
   <nav id="mainnav">
     <button class="mi" data-act="campaign">
       <span class="mi-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 3l3.2 9L12 14.4 8.8 12z M12 21l-2.6-5.2h5.2z" fill="currentColor"/></svg></span>
-      <span class="mi-tx"><b>HISTOIRE / CAMPAGNE</b><small>SAISON 1 : EARTHFALL - Résister à l'invasion</small></span>
+      <span class="mi-tx"><b>HISTOIRE / CAMPAGNE</b></span>
     </button>
     <button class="mi off" data-act="multi" aria-disabled="true">
       <span class="mi-ic"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M2 20c0-4 3-6.2 6-6.2s6 2.2 6 6.2zM14 20c0-2.2 1.2-4.2 3.2-4.2S22 17.4 22 20z"/></svg></span>
-      <span class="mi-tx"><b>OPÉRATIONS MULTIJOUEURS</b><small>Escarmouches tactiques en ligne</small></span>
+      <span class="mi-tx"><b>MULTIJOUEUR</b></span>
       <em class="badge">INDISPONIBLE</em>
     </button>
     <button class="mi" data-act="free">
       <span class="mi-ic"><svg viewBox="0 0 64 64"><path d="M32 2 L37 22 L60 40 L60 46 L38 40 L36 56 L42 61 L22 61 L28 56 L26 40 L4 46 L4 40 L27 22 Z"/></svg></span>
-      <span class="mi-tx"><b>VOL LIBRE &amp; ENTRAÎNEMENT</b><small>Maîtrisez la poussée et l'armement</small></span>
+      <span class="mi-tx"><b>VOL LIBRE</b></span>
     </button>
     <button class="mi" data-act="hangar">
       <span class="mi-ic"><svg viewBox="0 0 24 24"><path d="M2 21V9.5L12 3l10 6.5V21h-4v-8.5H6V21z"/></svg></span>
-      <span class="mi-tx"><b>LE HANGAR</b><small>Modifiez le MiG-23 et les technologies d'Aether</small></span>
+      <span class="mi-tx"><b>LE HANGAR</b></span>
     </button>
     <button class="mi" data-act="missions">
       <span class="mi-ic"><svg viewBox="0 0 24 24"><path d="M8 2.5h8V6H8z" fill="currentColor"/><path d="M5 4.5h14V22H5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 13.2l2.2 2.2 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 18.5h8" stroke="currentColor" stroke-width="1.6"/></svg></span>
-      <span class="mi-tx"><b>MISSIONS &amp; CONTRATS</b><small>Défis de l'Aether et renseignements</small></span>
-    </button>
-    <button class="mi" data-act="archives">
-      <span class="mi-ic"><svg viewBox="0 0 24 24"><path d="M3 5.5h7l2 2.5h9V20H3z"/><rect x="10" y="12.5" width="4" height="4.2" rx=".6" fill="#06121c"/></svg></span>
-      <span class="mi-tx"><b>ARCHIVES &amp; SECRETS</b><small>Données récupérées et théories sur l'invasion</small></span>
+      <span class="mi-tx"><b>MISSIONS</b></span>
     </button>
   </nav>
 
   <aside id="jetcard">
     <div id="jc-title">MiG-23 'CORVID' MOD.I</div>
     <div id="jc-stats"></div>
-    <button class="fb wide" data-act="upgrade">RÉTRO-INGÉNIERIE / AMÉLIORATION</button>
   </aside>
 
   <div id="cta-row">
-    <div id="alert">ALERTE INTRA-ATMOSPHÉRIQUE :<br>ACTIVITÉ ENNEMI DÉTECTÉE</div>
     <button id="play" class="cta" disabled><span class="cta-1">CHARGEMENT…</span><span class="cta-2">CHAPITRE 1 : PREMIER CONTACT</span></button>
   </div>
 
@@ -216,6 +209,7 @@
         <h3>CRÉDITS &amp; HISTOIRE</h3>
         <p><b>2089.</b> Des centaines de vaisseaux inconnus apparaissent dans l'atmosphère terrestre. Ils ne tirent pas : ils observent. Puis une opération clandestine pour s'emparer du Noyau Aether, leur source d'énergie, déclenche la guerre. Le programme CORVID est créé pour leur résister, et vous en êtes le pilote d'élite.</p>
         <p class="sub">Saga en trois saisons : Earthfall · Corvid Rising · Beyond the Stars.</p>
+        <p><button class="ghost" data-act="archives">ARCHIVES &amp; SECRETS</button></p>
         <p class="small">Modèles 3D : FSW-1 Corvid (@GodTrigger0), MiG-23, canon HPJ, bombe GBU-12. Vaisseaux et stations spatiales : Viktor Hahn, licence CC-BY 4.0. Moteur : Three.js. Voir le README pour les licences.</p>
       </section>
 
