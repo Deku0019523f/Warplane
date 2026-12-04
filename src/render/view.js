@@ -112,6 +112,10 @@ export class View {
     }
     if (e.kind === 'jet') { const o = P.buildEnemyJet(e.id % 3); o.rotation.order = 'XYZ'; return o; }
     if (e.kind === 'mothership') { const g = new THREE.Group(); g.add(this.assets.spaceModel('carrier01', 520) || P.buildAlienShip(520)); return g; }
+    if (e.kind === 'station' || e.kind === 'warship') {
+      const g = new THREE.Group(), len = e.len || 300;
+      g.add(this.assets.spaceModel(e.model || 'cruiser01', len) || P.buildAlienShip(len, e.kind === 'station' ? 0x5a6a7a : 0x7a4a5a)); return g;
+    }
     if (e.kind === 'derelict') {
       const g = new THREE.Group(); const m = this.assets.spaceModel('cruiser03', 420) || P.buildAlienShip(420, 0x4a4a52);
       m.rotation.z = 0.12; g.add(m); return g;

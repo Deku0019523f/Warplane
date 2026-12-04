@@ -39,7 +39,7 @@ function geometriesFromBin(buf, total, parts) {
 }
 
 // Modèles de vaisseaux convertis par tools/convert_space.py. Ajuster SPACE_FLIP si un vaisseau vole « à reculons ».
-export const SPACE_MODELS = ['carrier01', 'carrier03', 'corvette01', 'corvette03', 'cruiser01', 'cruiser03', 'destroyer01', 'destroyer03', 'frigate01', 'frigate03', 'gunboat'];
+export const SPACE_MODELS = ['carrier01', 'carrier03', 'corvette01', 'corvette03', 'cruiser01', 'cruiser03', 'destroyer01', 'destroyer03', 'frigate01', 'frigate03', 'gunboat', 'station01', 'station02_base', 'station03_base', 'station05', 'station06_base'];
 export const SPACE_FLIP = new Set();
 
 export class Assets {
