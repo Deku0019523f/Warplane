@@ -239,7 +239,7 @@ export const CHAPTERS = [
     ],
     objective: { type: 'salvage', n: 6, label: 'Récupérer les noyaux Aether' },
     spawn: {
-      stations: [{ model: 'station02_base', len: 700, at: [0, 0, 3200], yaw: 0.5, aa: [[0.25, 0.02, 0.1], [-0.25, 0.02, -0.1], [0, 0.05, 0.3], [0, 0.05, -0.3]] }],
+      stations: [{ model: 'station02', len: 700, at: [0, 0, 3200], yaw: 0.5, aa: [[0.25, 0.02, 0.1], [-0.25, 0.02, -0.1], [0, 0.05, 0.3], [0, 0.05, -0.3]] }],
       cachePts: [[500, 100, 2800], [-500, 60, 3600], [150, 300, 3300], [-200, -150, 3000], [700, -50, 3800], [-650, 200, 2700]],
       waves: [{ at: 60, n: 2 }, { at: 140, n: 3 }],
     },
@@ -261,9 +261,9 @@ export const CHAPTERS = [
     objective: { type: 'recon', n: 3, r: 800, scan: 5, label: 'Établir le contact' },
     spawn: {
       stations: [
-        { model: 'station03_base', len: 650, at: [-300, 0, 3000] },
-        { model: 'station06_base', len: 700, at: [1500, 300, 5200], yaw: 0.8 },
-        { model: 'station02_base', len: 600, at: [-1300, -250, 6500], yaw: -0.6 },
+        { model: 'station03', len: 650, at: [-300, 0, 3000] },
+        { model: 'station06', len: 700, at: [1500, 300, 5200], yaw: 0.8 },
+        { model: 'station02', len: 600, at: [-1300, -250, 6500], yaw: -0.6 },
       ],
       waves: [{ at: 100, n: 3 }, { at: 200, n: 3 }],
     },
@@ -326,8 +326,8 @@ export const UPCOMING = [];
 
 export const chapterById = (id) => CHAPTERS.find((c) => c.id === id) || null;
 
-// Progression : { done: [ids], scores: {id: score}, jets: ['mig23', ...] }
-export const newProgress = () => ({ done: [], scores: {}, jets: ['mig23'] });
+// Progression : { done: [ids], scores: {id: score}, jets: ['mig23', ...], wallet: Aether, upgrades: {jet: {armor:0,...}} }
+export const newProgress = () => ({ done: [], scores: {}, jets: ['mig23'], wallet: 0, upgrades: {} });
 
 export function nextChapter(progress) {
   for (const c of CHAPTERS) if (!progress.done.includes(c.id)) return c;
@@ -336,7 +336,7 @@ export function nextChapter(progress) {
 export const isUnlocked = (progress, id) => id === 1 || progress.done.includes(id - 1) || progress.done.includes(id);
 
 export function complete(progress, chapter, score) {
-  const p = { done: [...progress.done], scores: { ...progress.scores }, jets: [...progress.jets] };
+  const p = { ...progress, done: [...progress.done], scores: { ...progress.scores }, jets: [...progress.jets] };
   if (!p.done.includes(chapter.id)) p.done.push(chapter.id);
   p.scores[chapter.id] = Math.max(p.scores[chapter.id] || 0, score);
   if (chapter.unlock && !p.jets.includes(chapter.unlock)) p.jets.push(chapter.unlock);
