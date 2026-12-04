@@ -27,6 +27,9 @@ const DEFS = {
   mothership: { hp: 99999, ally: true, speed: 0, spheres: [[0, 0, -200, 120], [0, 0, 0, 150], [0, 0, 200, 120]] },
   derelict: { hp: 99999, ally: true, speed: 0, spheres: [[0, 0, -150, 70], [0, 0, 0, 90], [0, 0, 150, 70]] },
   cache: { hp: 1, ally: true, speed: 0, spheres: [] },
+  // Phase 2 (espace) : les sphères de collision sont recalculées d'après la longueur (extra.len)
+  station: { hp: 99999, ally: true, speed: 0, spheres: [[0, 0, 0, 120]] },
+  warship: { hp: 260, points: 400, target: true, speed: 0, spheres: [[0, 0, 0, 40]] },
 };
 
 export class World {
@@ -49,6 +52,7 @@ export class World {
     this.rng = mulberry32(this.seed + L * 977);
     this.diff = 1 + (L - 1) * 0.18;
     this.theme = THEMES[(L - 1) % THEMES.length];
+    this.space = false;
     this.islands = makeIslands(L, this.rng);
     this.entities = []; this.bullets = []; this.missiles = []; this.bombs = []; this.flares = [];
     this.timeLeft = MISSION_TIME; this.t = 0; this.state = 'play'; this.clearT = 0; this.oob = 0;
@@ -74,13 +78,14 @@ export class World {
   makeStatic(kind, x, z, yaw, extra = {}) {
     const d = DEFS[kind];
     const e = {
-      id: NEXT_ID++, kind, pos: vec(x, extra.y || 0, z), yaw, speed: d.speed || 0, hp: d.hp, maxHp: d.hp,
+      id: NEXT_ID++, kind, pos: vec(x, extra.y || 0, z), yaw, speed: d.speed || 0, hp: extra.hp || d.hp, maxHp: extra.hp || d.hp,
       points: d.points || 0, ally: !!d.ally, isTarget: !!d.target, alive: true, dying: 0, remove: false,
       spheres: d.spheres, ws: [], parent: null, off: null, aimYaw: yaw, aimPitch: 0, fireCd: 2 + this.rng() * 3, burst: 0, burstT: 0, ...extra,
     };
     this.entities.push(e);
-    if (d.aa) {
-      for (const o of d.aa) {
+    const aaList = extra.aa || d.aa;
+    if (aaList) {
+      for (const o of aaList) {
         const c = this.makeStatic('cannon', x, z, yaw, { parent: e, off: o, y: 0 });
         c.pos.y = e.pos.y + o[1];
       }
@@ -177,13 +182,14 @@ export class World {
   kill(e, byPlayer, silent = false) {
     if (!e.alive) return;
     e.alive = false; e.dying = 0.001;
-    const big = e.kind === 'battleship' ? 90 : e.kind === 'frigate' ? 60 : e.kind === 'jet' ? 22 : e.kind === 'cannon' ? 9 : 35;
+    const big = e.kind === 'warship' ? Math.min(400, (e.len || 200) * 0.35) : e.kind === 'battleship' ? 90 : e.kind === 'frigate' ? 60 : e.kind === 'jet' ? 22 : e.kind === 'cannon' ? 9 : 35;
     if (!silent || e.kind === 'cannon') this.events.push({ t: 'boom', x: e.pos.x, y: e.pos.y + 6, z: e.pos.z, size: big, water: false, kind: e.kind });
     if (byPlayer && e.points) {
       this.score += e.points;
       this.events.push({ t: 'kill', kind: e.kind, points: e.points, x: e.pos.x, y: e.pos.y, z: e.pos.z });
     }
     if (e.kind === 'jet') { e.ai.state = 'dying'; if (byPlayer && this.cs) this.cs.kills++; }
+    if (e.kind === 'warship' && this.cs) this.cs.shipKills++;
   }
 
   hurtPlayer(d) {
@@ -286,7 +292,7 @@ export class World {
     if (input.throttle != null) ac.throttle = clamp(input.throttle, 0, 1);
     if (input.throttleDelta) ac.throttle = clamp(ac.throttle + input.throttleDelta * dt, 0, 1);
     ac.step(dt);
-    if (ac.pos.y > 7000) ac.pos.y = 7000;
+    if (this.space) ac.pos.y = clamp(ac.pos.y, 600, 12000); else if (ac.pos.y > 7000) ac.pos.y = 7000;
 
     // Armes
     pl.gunCd -= dt; pl.missCd -= dt; pl.bombCd -= dt; pl.flareCd -= dt; pl.flaring -= dt; pl.hitT -= dt;
@@ -340,7 +346,7 @@ export class World {
 
     // Alertes
     const ahead = vadd(ac.pos, vmul(fwd, ac.speed * 2.6));
-    this.warn.terrain = groundHeight(this.islands, ahead.x, ahead.z) > ahead.y - 40 || (ac.pos.y < 90 && fwd.y < 0.02 && ac.speed > 90 && groundHeight(this.islands, ac.pos.x, ac.pos.z) > 0) || (ac.pos.y < 60 && fwd.y < -0.05);
+    this.warn.terrain = !this.space && groundHeight(this.islands, ahead.x, ahead.z) > ahead.y - 40 || (ac.pos.y < 90 && fwd.y < 0.02 && ac.speed > 90 && groundHeight(this.islands, ac.pos.x, ac.pos.z) > 0) || (ac.pos.y < 60 && fwd.y < -0.05);
     this.warn.stall = ac.stalled;
     this.warn.missile = this.missiles.some((m) => m.alive && m.owner !== 'player' && m.target === pl && vdist(m.pos, ac.pos) < 4500);
     const rr = Math.hypot(ac.pos.x, ac.pos.z);
@@ -371,7 +377,8 @@ export class World {
       if (e.kind === 'frigate' || e.kind === 'battleship' || e.kind === 'carrier') {
         e.pos.y = -Math.min(e.dying * 2.4, 40);
         if (e.dying > 28) e.remove = true;
-      } else if (e.kind === 'cannon' && e.parent) { /* suit son parent */ }
+      } else if (e.kind === 'warship') { if (e.dying > 5) e.remove = true; }
+      else if (e.kind === 'cannon' && e.parent) { /* suit son parent */ }
       return;
     }
     if (e.speed > 0) {
@@ -605,7 +612,7 @@ export class World {
   checkPlayerCollisions() {
     const pl = this.player, p = pl.pos;
     const gh = groundHeight(this.islands, p.x, p.z);
-    if (p.y < gh + 3) { this.die(gh > 0 ? 'Collision avec le relief' : 'Écrasé dans la mer'); return; }
+    if (!this.space && p.y < gh + 3) { this.die(gh > 0 ? 'Collision avec le relief' : 'Écrasé dans la mer'); return; }
     for (const e of this.entities) {
       if (!e.alive && e.kind !== 'carrier') continue;
       for (const s of e.ws) {
