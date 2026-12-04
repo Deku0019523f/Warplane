@@ -4,28 +4,49 @@ import { vec, vdist, clamp, mulberry32 } from '../utils/math.js';
 import { makeIslands, groundHeight } from './terrain.js';
 
 const TAU = Math.PI * 2;
+export const SPACE_Y = 4000; // altitude de base de la scène spatiale (loin du plancher de 600 m)
+
+// Sphères de collision réparties le long de l'axe Z d'un vaisseau de longueur L.
+function shipSpheres(L) {
+  const r = Math.max(14, L * 0.09), n = Math.max(1, Math.round((L * 0.8) / (r * 1.5)));
+  return Array.from({ length: n }, (_, i) => [0, 0, n === 1 ? 0 : (i / (n - 1) - 0.5) * L * 0.8, r]);
+}
 
 export function setupChapter(w, ch) {
   const rng = w.rng;
   const o = ch.objective, sp = ch.spawn || {};
   w.theme = ch.theme;
+  w.space = !!ch.space;
   w.level = ch.id;
   w.diff = 0.9 + ch.id * 0.12;
   w.timeLeft = ch.time;
-  w.islands = makeIslands(ch.id, mulberry32(ch.id * 7919 + 13));
+  w.islands = ch.space ? [] : makeIslands(ch.id, mulberry32(ch.id * 7919 + 13));
   // L'île principale (base / dépôt ennemi) est rapprochée du point de départ, les autres sont écartées.
-  const main = w.islands[0];
-  main.x = 650; main.z = 4300; main.base = true;
-  for (const il of w.islands.slice(1)) {
+  const main = ch.space ? { x: 0, z: 0, r: 0 } : w.islands[0];
+  if (!ch.space) { main.x = 650; main.z = 4300; main.base = true; }
+  for (const il of ch.space ? [] : w.islands.slice(1)) {
     const d = Math.hypot(il.x - main.x, il.z - main.z), need = il.r + main.r + 1500;
     if (d < need) { il.x = main.x + ((il.x - main.x) / (d || 1)) * need; il.z = main.z + ((il.z - main.z) / (d || 1)) * need; }
   }
 
-  w.cs = { t: 0, kills: 0, wavesSpawned: 0, spawned: new Set(), fired: new Set(), hold: 0, picked: 0, turretsTotal: 0, scanFrac: 0, hurtMax: 0 };
+  w.cs = { shipKills: 0, t: 0, kills: 0, wavesSpawned: 0, spawned: new Set(), fired: new Set(), hold: 0, picked: 0, turretsTotal: 0, scanFrac: 0, hurtMax: 0 };
   w.obj = { type: o.type, label: o.label, progress: 0, total: o.n || o.kills || o.duration || (o.turrets ? 1 : 1), done: false, extra: '' };
   w.baseEnt = null; w.derelict = null;
 
   const gh = (x, z) => groundHeight(w.islands, x, z);
+  const SY = SPACE_Y;
+  if (ch.space) { w.player.ac.pos.y = SY; w.player.ac.pos.x = 0; w.player.ac.pos.z = -1500; }
+  // Phase 2 : stations (neutres ou hostiles) et flotte ennemie. Coordonnées [x, y, z] relatives à l'altitude de base SPACE_Y.
+  for (const s of sp.stations || []) {
+    const e = w.makeStatic('station', s.at[0], s.at[2], s.yaw || 0, { y: SY + s.at[1], model: s.model, len: s.len, aa: s.aa ? s.aa.map((o) => [o[0] * s.len, o[1] * s.len, o[2] * s.len]) : null, spheres: shipSpheres(s.len * 0.8) });
+    e.scan = 0; e.scanned = false;
+  }
+  for (const f of sp.fleet || []) {
+    const L = f.len, off = [[0, 0.05, 0.3], [0, 0.05, -0.3], [0.12, 0.04, 0], [-0.12, 0.04, 0], [0, 0.07, 0.15], [0, 0.07, -0.15], [0.1, 0.04, 0.4], [-0.1, 0.04, -0.4]];
+    const aa = off.slice(0, f.turrets ?? 2).map((o) => [o[0] * L, o[1] * L, o[2] * L]);
+    w.makeStatic('warship', f.at[0], f.at[2], f.yaw || 0, { y: SY + f.at[1], model: f.model, len: L, hp: f.hp || 260, points: f.points || 400, aa, spheres: shipSpheres(L) });
+  }
+  if (o.type === 'destroy') { w.obj.total = w.entities.filter((e) => e.kind === 'warship').length; w.cs.shipsTotal = w.obj.total; }
 
   if (sp.motherships) {
     for (let i = 0; i < sp.motherships; i++) {
@@ -54,6 +75,10 @@ export function setupChapter(w, ch) {
       t.pos.y = y;
     }
   }
+  if (sp.cachePts) {
+    for (const c of sp.cachePts) w.makeStatic('cache', c[0], c[2], 0, { y: SY + c[1] });
+    w.obj.total = sp.cachePts.length;
+  }
   if (sp.caches) {
     const near = o.type === 'salvage' && sp.island;
     for (let i = 0; i < sp.caches; i++) {
@@ -78,6 +103,7 @@ function spawnWave(w, n) {
     const a = rng() * TAU;
     let x, y, z;
     if (base) { const d = 3800 + rng() * 1800; x = base.pos.x + Math.cos(a) * d; z = base.pos.z + Math.sin(a) * d; y = 500 + rng() * 600; }
+    else if (w.space) { const d = 2400 + rng() * 1200; x = pl.pos.x + Math.cos(a) * d; z = pl.pos.z + Math.sin(a) * d; y = clamp(pl.pos.y + (rng() - 0.5) * 700, 1500, 9000); }
     else { const d = 2600 + rng() * 1400; x = pl.pos.x + Math.cos(a) * d; z = pl.pos.z + Math.sin(a) * d; y = clamp(pl.pos.y + (rng() - 0.4) * 500, 320, 6800); }
     const j = w.makeJet(x, y, z, a + Math.PI, { faction: 'alien' });
     j.ai.state = base ? 'raid' : 'attack';
@@ -104,7 +130,7 @@ export function stepChapter(w, dt) {
     case 'recon': {
       let best = 0, n = 0;
       for (const e of w.entities) {
-        if (e.kind !== 'mothership') continue;
+        if (e.scan === undefined) continue;
         if (e.scanned) { n++; continue; }
         const d = vdist(e.pos, pl.pos);
         if (d < o.r + 250) { e.scan += dt; best = Math.max(best, e.scan / o.scan); if (e.scan >= o.scan) { e.scanned = true; n++; w.events.push({ t: 'scan', x: e.pos.x, y: e.pos.y, z: e.pos.z }); } }
@@ -117,6 +143,11 @@ export function stepChapter(w, dt) {
     case 'intercept':
       ob.progress = Math.min(ob.total, cs.kills);
       ob.extra = `${ob.progress} / ${ob.total}`;
+      if (ob.progress >= ob.total) ob.done = true;
+      break;
+    case 'destroy':
+      ob.progress = Math.min(ob.total, cs.shipKills);
+      ob.extra = `NAVIRES ${ob.progress} / ${ob.total}`;
       if (ob.progress >= ob.total) ob.done = true;
       break;
     case 'defend': {
