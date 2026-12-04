@@ -5,6 +5,7 @@ import {
 } from '../utils/math.js';
 import { Aircraft, JETS, ENEMY_JET, ALIEN_JET } from './aircraft.js';
 import { setupChapter, stepChapter } from './campaign_sim.js';
+import { applyUpgrades } from '../story/upgrades.js';
 import { makeIslands, groundHeight } from './terrain.js';
 
 let NEXT_ID = 1;
@@ -36,6 +37,7 @@ export class World {
   constructor(opts = {}) {
     this.seed = opts.seed ?? ((Math.random() * 1e9) | 0);
     this.jetId = opts.jet || 'mig23';
+    this.upgrades = opts.upgrades || null; this.landCd = 0;
     this.chapter = opts.chapter || null; this.cs = null; this.obj = null; this.baseEnt = null; this.derelict = null;
     this.mode = this.chapter ? 'campaign' : (opts.mode || 'mission'); // 'mission' (chronométrée) ou 'free' (vol libre : cibles inoffensives, sans limite de temps)
     this.settings = Object.assign({ assist: true }, opts.settings || {});
@@ -58,7 +60,8 @@ export class World {
     this.timeLeft = MISSION_TIME; this.t = 0; this.state = 'play'; this.clearT = 0; this.oob = 0;
     this.deathReason = ''; this.warn = { terrain: false, missile: false, oob: false, stall: false };
 
-    const params = JETS[this.jetId];
+    const params = applyUpgrades(JETS[this.jetId], this.upgrades);
+    this.params = params;
     const prev = this.player;
     const ac = new Aircraft(params);
     ac.pos = vec(-350, 330, -1650); ac.speed = 230; ac.throttle = 0.65;
@@ -619,12 +622,39 @@ export class World {
     const pl = this.player, p = pl.pos;
     const gh = groundHeight(this.islands, p.x, p.z);
     if (!this.space && p.y < gh + 3) { this.die(gh > 0 ? 'Collision avec le relief' : 'Écrasé dans la mer'); return; }
+    // Appontage : approche lente et alignée sur le pont du porte-avions -> ravitaillement + catapultage ; sinon collision.
+    const car = this.carrier, ac = pl.ac;
+    this.landCd = Math.max(0, this.landCd - 1 / 60);
+    let onApproach = this.landCd > 18; // grâce après catapultage
+    if (car && car.alive && !car.remove && !this.space) {
+      const dx = p.x - car.pos.x, dz = p.z - car.pos.z, c = Math.cos(car.yaw), s = Math.sin(car.yaw);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c, deckY = car.pos.y + 20.5;
+      const cf = vec(Math.sin(car.yaw), 0, Math.cos(car.yaw)), f = ac.forward;
+      const aligned = vdot(vec(f.x, 0, f.z), cf) / (Math.hypot(f.x, f.z) || 1) > 0.8;
+      if (lx > -40 && lx < 32 && lz > -165 && lz < 155 && p.y > deckY - 5 && p.y < deckY + 48 && ac.speed <= 195 && aligned && ac.up.y > 0.7) {
+        onApproach = true;
+        if (p.y < deckY + 7 && this.landCd <= 0 && ac.vel.y > -16) this.landOnCarrier(car, deckY);
+      }
+    }
     for (const e of this.entities) {
       if (!e.alive && e.kind !== 'carrier') continue;
+      if (onApproach && e.kind === 'carrier') continue;
       for (const s of e.ws) {
         if (vdist(p, s) < s.r + 6) { this.die('Collision'); return; }
       }
     }
+  }
+
+  // Appontage réussi : munitions et blindage restaurés, puis catapultage dans l'axe du pont.
+  landOnCarrier(car, deckY) {
+    const pl = this.player, ac = pl.ac, par = this.params;
+    pl.hp = pl.maxHp; pl.missiles = par.missiles; pl.bombs = par.bombs; pl.flares = par.flares; pl.gunAmmo = 999;
+    const cf = vec(Math.sin(car.yaw), 0, Math.cos(car.yaw));
+    const c = Math.cos(car.yaw), s = Math.sin(car.yaw), lx = -4, lz = -60;
+    ac.pos.x = car.pos.x + lx * c + lz * s; ac.pos.z = car.pos.z - lx * s + lz * c; ac.pos.y = deckY + 9;
+    ac.quat = qlook(cf); ac.speed = 235; ac.throttle = 1; ac.rates.pitch = ac.rates.roll = ac.rates.yaw = 0;
+    this.landCd = 25; this.score += 150;
+    this.events.push({ t: 'land', bonus: 150 });
   }
 
   stepMission(dt) {
