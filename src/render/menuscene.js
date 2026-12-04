@@ -81,6 +81,11 @@ export class MenuScene {
       fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 hor; varying vec3 vP; void main(){ float h = clamp(vP.y, 0.0, 1.0); vec3 c = mix(hor, mid, smoothstep(0.0, 0.2, h)); c = mix(c, top, smoothstep(0.15, 0.85, h)); gl_FragColor = vec4(c, 1.0); }',
     }));
     sc.add(sky);
+    // Ciel photographique (texture PSX nocturne) : remplace le dégradé dès qu'elle est chargée
+    new THREE.TextureLoader().load('assets/textures/sky/10_psx_night.jpg', (t) => {
+      t.colorSpace = THREE.SRGBColorSpace;
+      sky.material = new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, depthWrite: false, fog: false, color: 0xb4c2e4 });
+    });
     const puff = canvasTex(128, 128, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
     for (let i = 0; i < 26; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0x23344f, transparent: true, opacity: 0.55, depthWrite: false, fog: false }));
