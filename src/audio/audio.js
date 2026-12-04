@@ -21,6 +21,75 @@ export class Sound {
     const og = this.ctx.createGain(); og.gain.value = 0.0; const olp = this.ctx.createBiquadFilter(); olp.type = 'lowpass'; olp.frequency.value = 220;
     osc.connect(olp); olp.connect(og); og.connect(this.master); osc.start();
     this.engine = { lp, g, osc, og };
+    if (this.mood) this.music(this.mood);
+  }
+
+  // ---------------------------------------------------------------- musique générative (aucun fichier audio)
+  // mood : 'menu' | 'air' | 'space' | 'off'. Accords en nappe + basse/arpège ; changement de mood = fondu.
+  music(mood) {
+    this.mood = mood;
+    if (!this.ctx) return;
+    if (!this.mus) {
+      const bus = this.ctx.createGain(); bus.gain.value = 0; bus.connect(this.master);
+      const delay = this.ctx.createDelay(1); delay.delayTime.value = 0.38;
+      const fb = this.ctx.createGain(); fb.gain.value = 0.35; delay.connect(fb); fb.connect(delay);
+      const wet = this.ctx.createGain(); wet.gain.value = 0.35; delay.connect(wet); wet.connect(bus);
+      this.mus = { bus, delay, step: 0, next: this.ctx.currentTime + 0.1, timer: setInterval(() => this.musicTick(), 120) };
+    }
+    const target = mood === 'off' ? 0 : mood === 'menu' ? 0.2 : 0.16;
+    this.mus.bus.gain.setTargetAtTime(target, this.ctx.currentTime, 1.2);
+  }
+
+  musicTick() {
+    const m = this.mus; if (!m || !this.enabled || this.mood === 'off' || !this.ctx || this.ctx.state !== 'running') return;
+    const ctx = this.ctx, mood = this.mood;
+    const prog = {
+      menu: { root: [57, 53, 60, 55], bpm: 72, minor: [1, 0, 0, 0] },
+      air: { root: [57, 53, 60, 55], bpm: 118, minor: [1, 0, 0, 0] },
+      space: { root: [50, 46, 43, 45], bpm: 60, minor: [1, 0, 1, 0] },
+    }[mood] || null;
+    if (!prog) return;
+    const beat = 60 / prog.bpm;
+    while (m.next < ctx.currentTime + 0.5) {
+      const t = m.next, s = m.step, bar = Math.floor(s / 8) % 4, sub = s % 8;
+      const root = prog.root[bar], third = prog.minor[bar] ? 3 : 4, hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
+      if (sub === 0) {
+        // nappe : 3 sawtooth désaccordés filtrés, attaque/relâchement longs
+        const dur = beat * 8;
+        for (const iv of [0, third, 7, 12]) {
+          for (const det of [-6, 6]) {
+            const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(root + iv); o.detune.value = det;
+            const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = mood === 'space' ? 700 : 1100; f.Q.value = 0.5;
+            const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + dur * 0.35); g.gain.linearRampToValueAtTime(0, t + dur + 0.6);
+            o.connect(f); f.connect(g); g.connect(m.bus); g.connect(m.delay); o.start(t); o.stop(t + dur + 0.7);
+          }
+        }
+      }
+      if (mood === 'air') {
+        // basse en croches + charleston discret
+        const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = hz(root - 24 + (sub % 4 === 3 ? 7 : 0));
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260;
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + beat * 0.45);
+        o.connect(f); f.connect(g); g.connect(m.bus); o.start(t); o.stop(t + beat * 0.5);
+        if (sub % 2 === 1) this.musicHat(t, 0.05);
+      } else {
+        // arpège lent, triangle + écho
+        if (sub % 2 === 0) {
+          const iv = [0, third, 7, 12, 7, third, 12, 15][sub] ;
+          const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = hz(root + 12 + iv);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + beat * 1.6);
+          o.connect(g); g.connect(m.bus); g.connect(m.delay); o.start(t); o.stop(t + beat * 1.7);
+        }
+      }
+      m.next += beat * (mood === 'air' ? 0.5 : 1); m.step++;
+    }
+  }
+
+  musicHat(t, gain) {
+    const src = this.ctx.createBufferSource(); src.buffer = this.noise;
+    const hp = this.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7000;
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    src.connect(hp); hp.connect(g); g.connect(this.mus.bus); src.start(t); src.stop(t + 0.06);
   }
 
   setEnabled(v) { this.enabled = v; if (this.master) this.master.gain.value = v ? 0.8 : 0; }

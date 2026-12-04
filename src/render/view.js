@@ -164,8 +164,9 @@ export class View {
     for (const e of world.entities) {
       seen.add(e.id);
       let v = this.views.get(e.id);
-      if (!v) { v = { obj: this.makeEntityObj(e) }; this.views.set(e.id, v); this.scene.add(v.obj); }
+      if (!v) { v = { obj: this.makeEntityObj(e) }; this.views.set(e.id, v); this.scene.add(v.obj); v.spin = []; if (e.kind === 'station') v.obj.traverse((n) => { if (n.userData && n.userData.spin) v.spin.push(n); }); }
       const o = v.obj;
+      for (const n of v.spin || []) n.rotation[n.userData.spin.axis] += n.userData.spin.speed * dt;
       o.position.set(e.pos.x, e.pos.y, e.pos.z);
       if (e.kind === 'jet') {
         tq(e.quat, o.quaternion);
