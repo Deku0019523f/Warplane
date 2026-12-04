@@ -6,7 +6,7 @@ export class Input {
     this.state = { pitch: 0, roll: 0, yaw: 0, throttle: 0.65, gun: false, missile: false, bomb: false, flare: false };
     this.keys = new Set();
     this.invert = false;
-    this.touch = { x: 0, y: 0, gun: false };
+    this.touch = { x: 0, y: 0, gun: false, on: false }; this.tf = { x: 0, y: 0 };
     this.handlers = { camera: () => {}, pause: () => {}, mute: () => {} };
     this.stickId = null; this.thrId = null;
     this.bindKeyboard(); this.bindTouch();
@@ -36,18 +36,18 @@ export class Input {
     const stick = $('stick'), knob = $('knob'), thr = $('throttle'), zone = $('stickzone');
     // Joystick flottant : il apparaît sous le pouce, n'importe où dans la moitié gauche ; il pilote tangage, roulis et virage.
     let cx = 0, cy = 0;
-    const size = () => stick.offsetWidth, maxR = () => size() * 0.4;
-    const curve = (v) => Math.sign(v) * Math.pow(Math.abs(v), 1.35);
+    const size = () => stick.offsetWidth, maxR = () => size() * 0.46;
+    const curve = (v) => Math.sign(v) * Math.pow(Math.abs(v), 1.5);
     const moveStick = (e) => {
       let dx = e.clientX - cx, dy = e.clientY - cy; const m = maxR(), l = Math.hypot(dx, dy);
       if (l > m) { dx = (dx / l) * m; dy = (dy / l) * m; }
-      const nx = dx / m, ny = dy / m, dz = 0.07;
+      const nx = dx / m, ny = dy / m, dz = 0.12;
       this.touch.x = Math.abs(nx) < dz ? 0 : curve(nx); this.touch.y = Math.abs(ny) < dz ? 0 : curve(ny);
       knob.style.transform = `translate(${dx}px,${dy}px)`;
     };
     zone.addEventListener('pointerdown', (e) => {
       if (this.stickId !== null) return;
-      e.preventDefault(); zone.setPointerCapture(e.pointerId); this.stickId = e.pointerId; document.body.classList.add('touch');
+      e.preventDefault(); zone.setPointerCapture(e.pointerId); this.stickId = e.pointerId; this.touch.on = true; document.body.classList.add('touch');
       const z = zone.getBoundingClientRect(), h = size() / 2;
       cx = Math.min(Math.max(e.clientX, z.left + h + 8), z.right - h); cy = Math.min(Math.max(e.clientY, z.top + h), z.bottom - h - 8);
       stick.style.left = `${cx - h}px`; stick.style.bottom = 'auto'; stick.style.top = `${cy - h}px`; stick.classList.add('active');
@@ -55,7 +55,7 @@ export class Input {
     });
     zone.addEventListener('pointermove', (e) => { if (e.pointerId === this.stickId) moveStick(e); });
     const endStick = (e) => {
-      if (e.pointerId !== this.stickId) return; this.stickId = null; this.touch.x = this.touch.y = 0;
+      if (e.pointerId !== this.stickId) return; this.stickId = null; this.touch.on = false; this.touch.x = this.touch.y = 0;
       knob.style.transform = ''; stick.classList.remove('active'); stick.style.left = stick.style.top = stick.style.bottom = '';
     };
     zone.addEventListener('pointerup', endStick); zone.addEventListener('pointercancel', endStick);
@@ -97,9 +97,12 @@ export class Input {
     if (k.has('KeyE')) yaw += 1;
     if (k.has('KeyQ')) yaw -= 1;
     pitch *= inv;
-    // Tactile : joystick (haut = piquer par défaut)
-    pitch += this.touch.y * inv; roll += this.touch.x;
-    yaw += this.touch.x * 0.6; // virage coordonné : le joystick gauche/droite incline ET oriente l'avion
+    // Tactile : joystick filtré (lissage) ; gauche/droite = virage assisté (inclinaison visée, voir World.stepPlayer), haut/bas = tangage
+    const tk = 1 - Math.exp(-dt * 14);
+    this.tf.x += (this.touch.x - this.tf.x) * tk; this.tf.y += (this.touch.y - this.tf.y) * tk;
+    pitch += this.tf.y * 0.85 * inv;
+    this.state.bank = this.touch.on ? this.tf.x : null;
+    if (!this.touch.on) roll += this.tf.x;
     // Manette
     const gp = (navigator.getGamepads && [...navigator.getGamepads()].find((g) => g)) || null;
     let gun = k.has('Space') || this.touch.gun;

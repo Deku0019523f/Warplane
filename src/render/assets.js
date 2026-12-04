@@ -41,10 +41,15 @@ function geometriesFromBin(buf, total, parts) {
 // Modèles de vaisseaux convertis par tools/convert_space.py. Ajuster SPACE_FLIP si un vaisseau vole « à reculons ».
 export const SPACE_MODELS = ['carrier01', 'carrier03', 'corvette01', 'corvette03', 'cruiser01', 'cruiser03', 'destroyer01', 'destroyer03', 'frigate01', 'frigate03', 'gunboat', 'station01', 'station02_base', 'station03_base', 'station05', 'station06_base'];
 export const SPACE_FLIP = new Set();
+// Éléments mobiles des stations (anneaux tournants, quai d'amarrage) : ils partagent l'origine de leur coque.
+export const SPACE_PARTS = {
+  station02_base: ['station02_ring'], station03_base: ['station03_ring', 'station03_dock'], station05: ['station05_ring'], station06_base: ['station06_ring'],
+};
+const PART_SPIN = { station02_ring: 0.05, station03_ring: 0.07, station03_dock: -0.03, station05_ring: 0.06, station06_ring: -0.05 };
 
 export class Assets {
   constructor() {
-    this.mig = null; this.corvid = null; this.bomb = null; this.cannon = null; this.space = {}; this.ok = {};
+    this.mig = null; this.corvid = null; this.bomb = null; this.cannon = null; this.space = {}; this.parts = {}; this.spinners = []; this.ok = {};
   }
 
   async load(progress = () => {}) {
@@ -184,8 +189,19 @@ export class Assets {
         const wrap = new THREE.Group(); wrap.add(g.scene);
         wrap.userData.size = size;
         g.scene.traverse((o) => { if (o.isMesh && o.material) { o.material.side = THREE.DoubleSide; o.material.metalness = 0.35; o.material.roughness = 0.65; if (o.material.emissiveMap) o.material.emissiveIntensity = 1.6; } });
+        wrap.userData.center = c;
         this.space[name] = wrap;
       } catch { /* modèle absent : repli procédural */ }
+    }));
+    // Anneaux et quais : chargés tels quels (sans recentrage), leur axe de rotation = leur dimension la plus fine
+    await Promise.all(Object.values(SPACE_PARTS).flat().map(async (name) => {
+      try {
+        const g = await loader.loadAsync(BASE + 'models/space/' + name + '.glb');
+        const size = new THREE.Box3().setFromObject(g.scene).getSize(new THREE.Vector3());
+        const axis = size.x <= size.y && size.x <= size.z ? 'x' : size.y <= size.z ? 'y' : 'z';
+        g.scene.traverse((o) => { if (o.isMesh && o.material) { o.material.side = THREE.DoubleSide; o.material.metalness = 0.35; o.material.roughness = 0.65; if (o.material.emissiveMap) o.material.emissiveIntensity = 1.6; } });
+        this.parts[name] = { scene: g.scene, axis };
+      } catch { /* pièce absente : la coque seule reste affichée */ }
     }));
     if (!Object.keys(this.space).length) throw new Error('aucun modèle spatial');
   }
@@ -196,7 +212,28 @@ export class Assets {
     const sz = m.userData.size, k = length / Math.max(sz.x, sz.z);
     const o = new THREE.Group(), c = m.clone(true);
     c.scale.setScalar(k); if (SPACE_FLIP.has(name)) c.rotation.y = Math.PI;
+    // pièces mobiles de la station : placées dans le repère de la coque (même décalage de centrage), anneaux en rotation lente
+    for (const pn of SPACE_PARTS[name] || []) {
+      const part = this.parts[pn]; if (!part) continue;
+      const holder = new THREE.Group(); holder.position.copy(m.userData.center).multiplyScalar(-1);
+      const pivot = new THREE.Group(), obj = part.scene.clone(true);
+      pivot.add(obj); holder.add(pivot); c.add(holder);
+      if (PART_SPIN[pn]) { this.spinners.push({ pivot, axis: part.axis, speed: PART_SPIN[pn], t: Math.random() * 6 }); this.startSpin(); }
+    }
     o.add(c); return o;
+  }
+
+  // Fait tourner les anneaux des stations (appelé à chaque image) ; oublie ceux qui ne sont plus dans la scène.
+  startSpin() {
+    if (this._spinOn || typeof requestAnimationFrame === 'undefined') return;
+    this._spinOn = true; let last = performance.now();
+    const loop = (now) => { this.tickSpin(Math.min(0.1, (now - last) / 1000)); last = now; requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+
+  tickSpin(dt) {
+    this.spinners = this.spinners.filter((sp) => { let n = sp.pivot; while (n.parent) n = n.parent; return n.isScene; });
+    for (const sp of this.spinners) { sp.t += dt; sp.pivot.rotation[sp.axis] = sp.t * sp.speed; }
   }
 
   // Instances -------------------------------------------------------------
