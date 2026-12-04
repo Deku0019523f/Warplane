@@ -284,7 +284,13 @@ export class World {
     const pl = this.player, ac = pl.ac, p = ac.params;
     // Commandes
     let pitch = clamp(input.pitch || 0, -1, 1), roll = clamp(input.roll || 0, -1, 1), yaw = clamp(input.yaw || 0, -1, 1);
-    if (this.settings.assist && Math.abs(roll) < 0.05) {
+    if (input.bank != null) {
+      // Pilotage tactile simplifié : le joystick vise un angle d'inclinaison ; l'avion s'y met seul et tire pour virer.
+      const left = ac.left, bank = Math.asin(clamp(left.y, -1, 1)), want = input.bank * 1.05;
+      roll = clamp((want - bank) * 2.4, -1, 1);
+      if (Math.abs(input.bank) > 0.1) pitch = clamp(pitch + Math.min(Math.abs(Math.sin(bank)) * 0.7, 0.5) * (1 - Math.max(0, ac.forward.y) * 2), -1, 1);
+      yaw = clamp(yaw + input.bank * 0.9, -1, 1);
+    } else if (this.settings.assist && Math.abs(roll) < 0.05) {
       const left = ac.left, up = ac.up;
       if (up.y > 0.15) roll = clamp(-left.y * 2.2, -0.8, 0.8);
     }
