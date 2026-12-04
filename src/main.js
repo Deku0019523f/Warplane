@@ -15,7 +15,7 @@ const store = {
 };
 const fmt = (n) => Number(n).toLocaleString('fr-FR');
 
-const settings = Object.assign({ jet: 'mig23', assist: true, invert: false, sound: true, quality: 'high' }, store.get('settings', {}));
+const settings = Object.assign({ jet: 'mig23', assist: true, invert: false, sound: true, quality: matchMedia('(pointer: coarse)').matches ? 'mid' : 'high' }, store.get('settings', {}));
 const saveSettings = () => store.set('settings', settings);
 const JET_TITLES = { mig23: "MiG-23 'CORVID' MOD.I", corvid: 'FSW-1 CORVID' };
 
