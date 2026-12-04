@@ -174,6 +174,21 @@ export class Environment {
     this.waterNormal = waterNormalTexture();
     this.oceanMat = new THREE.MeshStandardMaterial({ color: 0x0d5577, roughness: 0.22, metalness: 0.1, normalMap: this.waterNormal, normalScale: new THREE.Vector2(0.7, 0.7), envMapIntensity: 1.1 });
     this.waterMap = null;
+    // Shader d'eau porté de assets/shaders/ref_water_godot.gdshader : deux couches de vagues défilant dans des directions opposées
+    // (wave_direction 0.5,-0.2 et -0.5,0.5), mélangées 50/50, plus un reflet de Fresnel qui éclaircit et verdit les rasants.
+    this.waterU = { uTime: { value: 0 } };
+    this.oceanMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = this.waterU.uTime;
+      sh.fragmentShader = 'uniform float uTime;\n' + sh.fragmentShader
+        .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
+          `vec3 mapA = texture2D( normalMap, vNormalMapUv + vec2(0.5, -0.2) * uTime * 0.004 ).xyz * 2.0 - 1.0;
+           vec3 mapB = texture2D( normalMap, vNormalMapUv * 0.43 + vec2(-0.5, 0.5) * uTime * 0.004 ).xyz * 2.0 - 1.0;
+           vec3 mapN = normalize( mix( mapA, mapB, 0.5 ) );`)
+        .replace('#include <opaque_fragment>',
+          `float wFr = pow( 1.0 - clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 ), 5.0 );
+           outgoingLight = mix( outgoingLight, outgoingLight * vec3( 0.7, 1.05, 1.2 ) + vec3( 0.02, 0.06, 0.08 ), wFr );
+           #include <opaque_fragment>`);
+    };
     new THREE.TextureLoader().load('assets/textures/water/psx_water.jpg', (t) => {
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(110, 110); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
       this.waterMap = t; this.oceanMat.map = t; this.oceanMat.needsUpdate = true;
@@ -296,6 +311,7 @@ export class Environment {
   update(cam, dt, time) {
     this.sky.position.copy(cam.position);
     this.ocean.position.set(Math.round(cam.position.x / 100) * 100, 0, Math.round(cam.position.z / 100) * 100);
+    this.waterU.uTime.value = time;
     this.waterNormal.offset.x = (time * 0.0024) % 1; this.waterNormal.offset.y = (time * 0.0016) % 1;
     this.sun.position.copy(cam.position).addScaledVector(this.sunDir, 2000);
     this.sun.target.position.copy(cam.position);
