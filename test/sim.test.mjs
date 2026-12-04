@@ -101,7 +101,7 @@ function autopilot(w, inp) {
 // 5) Campagne : chaque chapitre démarre, reste numériquement sain et peut être terminé
 {
   const { CHAPTERS, complete, newProgress, nextChapter, isUnlocked } = await import('../src/story/campaign.js');
-  ok(CHAPTERS.length === 8, 'campagne : 8 chapitres (Phase 1)');
+  ok(CHAPTERS.length === 15, 'campagne : 15 chapitres (Phase 1 + 2)');
   let prog = newProgress();
   ok(nextChapter(prog).id === 1 && !isUnlocked(prog, 2), 'progression : chapitre 1 puis verrouillage du 2');
   prog = complete(prog, CHAPTERS[3], 1234);
@@ -113,10 +113,11 @@ function autopilot(w, inp) {
     let cleared = null;
     for (let i = 0; i < 60 * 150 && !cleared; i++) {
       const pl = w.player.ac, o = ch.objective;
-      if (o.type === 'recon') { const m = w.entities.find((e) => e.kind === 'mothership' && !e.scanned); if (m) { pl.pos.x = m.pos.x - 500; pl.pos.y = m.pos.y + 300; pl.pos.z = m.pos.z - 400; } }
+      if (o.type === 'recon') { const m = w.entities.find((e) => e.scan !== undefined && !e.scanned); if (m) { pl.pos.x = m.pos.x - 500; pl.pos.y = m.pos.y + 300; pl.pos.z = m.pos.z - 400; } }
       else if (o.type === 'salvage') { const c = w.entities.find((e) => e.kind === 'cache'); if (c) { pl.pos.x = c.pos.x; pl.pos.y = c.pos.y; pl.pos.z = c.pos.z; } }
       else if (o.type === 'intercept') { pl.pos.x = 0; pl.pos.z = 0; pl.pos.y = 900; for (const e of w.entities) if (e.kind === 'jet' && e.alive) w.damage(e, 999, true); }
       else if (o.type === 'capture') { for (const e of w.entities) if (e.turret && e.alive) w.damage(e, 999, true); pl.pos.x = w.derelict.pos.x + 300; pl.pos.y = 300; pl.pos.z = w.derelict.pos.z + 500; }
+      else if (o.type === 'destroy') { pl.pos.x = 0; pl.pos.z = 0; for (const e of w.entities) if (e.kind === 'warship' && e.alive) w.damage(e, 99999, true); }
       else if (o.type === 'launch') { pl.pos.y = 6900; }
       else if (o.type === 'defend') { pl.pos.x = 0; pl.pos.z = 0; pl.pos.y = 900; w.cs.t += 0.5; }
       w.step(1 / 60, { pitch: 0, roll: 0, yaw: 0, throttle: 0.6 });
@@ -131,6 +132,20 @@ function autopilot(w, inp) {
   let dead = null;
   for (let i = 0; i < 60 * 120 && !dead; i++) { w.player.ac.pos.x = -4000; w.player.ac.pos.z = -4000; w.player.ac.pos.y = 900; w.step(1 / 60, { throttle: 0.5 }); for (const e of w.events) if (e.t === 'dead') dead = e; w.events = []; }
   ok(dead && /base/i.test(dead.reason), 'défense : base détruite -> échec de mission (' + (dead && dead.reason) + ')');
+}
+
+// 6) Espace : pas de sol ni de plafond, objets et vaisseaux placés
+{
+  const { CHAPTERS } = await import('../src/story/campaign.js');
+  const w = new World({ seed: 4, chapter: CHAPTERS[10], jet: 'mig23' });
+  ok(w.space && w.islands.length === 0, 'ch.11 : mode espace sans îles');
+  ok(w.entities.filter((e) => e.kind === 'warship').length === 4 && w.obj.total === 4, 'ch.11 : 4 navires à détruire');
+  ok(w.entities.some((e) => e.kind === 'cannon' && e.parent && e.parent.kind === 'warship'), 'ch.11 : tourelles sur les navires');
+  w.player.hp = w.player.maxHp = 1e9;
+  for (let i = 0; i < 60 * 30; i++) w.step(1 / 60, { pitch: -1, roll: 0, yaw: 0, throttle: 0.8 });
+  ok(w.player.alive && w.player.pos.y >= 599 && Number.isFinite(w.player.pos.y), 'espace : piquer longtemps ne tue pas (plancher doux, y=' + w.player.pos.y.toFixed(0) + ')');
+  const w12 = new World({ seed: 4, chapter: CHAPTERS[11], jet: 'mig23' });
+  ok(w12.entities.filter((e) => e.kind === 'cache').length === 6 && w12.entities.some((e) => e.kind === 'station' && e.alive), 'ch.12 : 6 noyaux + station gardée');
 }
 
 console.log(fails ? `\n${fails} ECHEC(S)` : '\nTOUT EST OK');

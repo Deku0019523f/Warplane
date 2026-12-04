@@ -30,8 +30,15 @@ Voir `plan.md`. Principe : `src/sim/` (logique) ne connaît pas `src/render/` (T
 - Ennemis aliens : chasseurs (`kind:'jet'`, `faction:'alien'`, `ALIEN_JET`, IA `raid` qui attaque la base puis le joueur), tourelles (`cannon` avec `turret:true`), vaisseaux-mères et épave (`mothership`, `derelict`), noyaux Aether (`cache`), base / ville à défendre.
 - Rendu : modèles GLB `assets/models/space/*` via `assets.spaceModel(nom, longueur)` (repli procédural si absents). `SPACE_FLIP` dans `assets.js` inverse l'orientation d'un modèle qui volerait à reculons.
 - UI : briefing / débriefing / dialogues radio en vol / liste des chapitres (menu « Missions ») / progression en localStorage (`warplane.progress`). Le FSW-1 Corvid est débloqué par le chapitre 4 (en campagne). « Mode survie » = anciens niveaux infinis.
-- Tests : `npm test` couvre les 8 chapitres (démarrage, achèvement, échec de la défense).
+- Tests : `npm test` couvre les 15 chapitres (démarrage, achèvement, échec de la défense) et le mode espace.
 - **Non vérifié visuellement** : échelle/orientation des vaisseaux aliens, lisibilité des caches, équilibrage de la difficulté.
+
+## Phase 2 — guerre spatiale (chapitres 9 à 15) — ajoutée le 2026-12-04
+- Données : `campaign.js` (chapitres `space:true`, saison 3 ; `UPCOMING` vide). Nouveaux champs `spawn` : `stations`, `fleet`, `cachePts` (coordonnées [x,y,z] relatives à `SPACE_Y` = 4000 m) ; nouvel objectif `destroy` ; `recon` fonctionne sur toute entité scannable (vaisseau-mère ou `station`).
+- Sim : `world.space` supprime le sol, le plafond 7000 m et l'alerte relief ; l'altitude du joueur est bornée à 600–12000 m (plancher doux). Entités `station` (alliée, gardée par des tourelles `aa`) et `warship` (cible, hp variable, tourelles). Vagues spatiales autour du joueur. Tests : 15 chapitres + scénarios espace.
+- Rendu : `scene.js` — thèmes `orbit`, `hostile`, `nebula`, `homeworld` (étoiles, nébuleuse et planète dessinées dans le shader du ciel, ni océan ni nuages), thème `night`. Skyboxes équirectangulaires (`assets/textures/sky/`) pour day / sunset / desert / night (`texMix`, soleil visible aligné sur la skybox, lumière indépendante via `lightEl/lightAz`). Eau : `psx_water.jpg` en `map` de l'océan (teinté par le thème) + normal map procédurale.
+- Stations : seuls les modèles mono-pièce (`station01`, `station05`) et les « bases » des stations multi-pièces sont affichés ; les anneaux (`*_ring`, `*_dock`) ne sont pas utilisés (leurs pivots sont perdus par le recentrage dans `loadSpace`).
+- Non vérifié visuellement : orientation / échelle des vaisseaux, rendu du shader de ciel (raccord skybox/dégradé), lisibilité de la planète, équilibrage.
 
 ## Commandes tactiles (refonte 2026-12-03)
 - Joystick **flottant** : il apparaît sous le pouce dans la moitié gauche de l'écran (`#stickzone`) et pilote tangage + roulis + virage coordonné (yaw = 0,6 × x). Zone morte 7 %, courbe progressive. Les boutons de lacet ◀ ▶ ont été supprimés.
@@ -39,7 +46,7 @@ Voir `plan.md`. Principe : `src/sim/` (logique) ne connaît pas `src/render/` (T
 - Tailles en `vh` (variable `--bs`) : aucun chevauchement vérifié à 844×390, 667×375 et 1280×720.
 
 ## Fonctionnalités restantes
-- Phase 2 (chapitres 9 à 15, guerre spatiale) : ciel étoilé / skyboxes (`assets/textures/sky/`), vaisseaux et stations spatiales comme ennemis et objectifs, eau portée en Three.js (shaders Godot Infinite Ocean / PSX Ocean).
+- Anneaux des stations (rotation), shader d'eau Godot complet (vagues Gerstner), musique, tests visuels de la Phase 2.
 - Page de crédits CC-BY détaillée (Viktor Hahn) : mention ajoutée dans « Crédits & histoire ».
 - Décollage / appontage sur le porte-avions (le porte-avions est pour l'instant un obstacle/décor).
 - Hangar avec plus d'avions et d'armes, achats/progression.
@@ -78,13 +85,13 @@ Aucune.
   Le dossier `assets/` est donc dans `.gitignore` (il se régénère avec `tools/build_assets.py`) ; ne pas publier le Corvid sur un dépôt public.
 - MiG-23, canon HPJ, bombe GBU-12 : licence non vérifiée — à contrôler avant toute publication des modèles.
 - **Assets spatiaux** : vaisseaux et stations de Viktor Hahn, **CC-BY 4.0** (attribution obligatoire). Skyboxes PSX (sampler) : usage en jeu OK, redistribution comme assets interdite. Ciels AllSkyFree (Infinite Ocean) et texture d'eau PSX Ocean : licence non précisée.
-- ⚠ Le dépôt est **public** et `assets/` y a été déposé via l'interface web (contourne `.gitignore`), `corvid.glb` compris : à retirer ou héberger ailleurs (décision en attente d'Alec).
+- ⚠ Le dépôt est **public** et `assets/` y a été déposé via l'interface web (contourne `.gitignore`), `corvid.glb` compris : à retirer ou héberger ailleurs (décision en attente d'Alec). Alec a indiqué qu'il passera le dépôt en **privé** (2026-12-04) : à faire avant tout partage.
 
 ## État actuel
-Code complet (sim + rendu + HUD + audio + commandes) ; tests de sim OK ; smoke test du rendu OK avec un faux Three.js ;
-rendu réel non testé visuellement. Code source poussé sur GitHub (sans `assets/`). GitHub Pages activé par Alec pour les tests : sans `assets/`, le jeu utilise des avions simplifiés (repli automatique).
+Code complet (sim + rendu + HUD + audio + commandes) : campagne de 15 chapitres (Phase 1 aérienne + Phase 2 spatiale) ; tests de sim OK ;
+rendu réel non testé visuellement. Tout est poussé sur GitHub (main).
 
 ## Prochaines étapes
-1. Tester la campagne dans un navigateur (PC + mobile) : échelle/orientation des vaisseaux aliens, équilibrage, lisibilité HUD.
-2. Ajouter le décollage/appontage, plus d'avions, pluie.
-3. Déployer (VPS / Render / GitHub Pages) avec les assets locaux.
+1. Tester la campagne (1-15) dans un navigateur (PC + mobile) : échelle/orientation des vaisseaux et stations (`SPACE_FLIP`), raccord skybox/dégradé, équilibrage, lisibilité HUD.
+2. Ajouter le décollage/appontage, plus d'avions, pluie, anneaux de stations.
+3. Déployer (VPS / Render / GitHub Pages) avec les assets locaux ; passer le dépôt en privé.

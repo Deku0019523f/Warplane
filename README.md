@@ -17,9 +17,9 @@ Jeu de guerre aérienne dans le navigateur (mobile + PC), en JavaScript pur + Th
 3. Ouvrir http://localhost:8080 (connexion internet requise pour charger Three.js depuis le CDN).
 
 ## Campagne PROJECT CORVID
-Le bouton principal lance la campagne (Phase 1, chapitres 1 à 8 : briefing, objectifs, dialogues radio, débriefing).
+Le bouton principal lance la campagne (chapitres 1 à 8 sur Terre, 9 à 15 dans l'espace : briefing, objectifs, dialogues radio, débriefing).
 La progression est sauvegardée dans le navigateur ; le FSW-1 Corvid se débloque au chapitre 4. « Mode survie » = niveaux infinis.
-Les chapitres 9 à 15 (Phase 2, guerre spatiale) sont à venir. Histoire complète : `HISTOIRE_PROJECT.md`.
+Phase 2 (chapitres 9 à 15, guerre spatiale) : jouable — mode espace sans sol, stations, flotte ennemie à détruire, noyaux et balises. Histoire complète : `HISTOIRE_PROJECT.md`.
 
 ## Commandes
 | Action | Clavier (AZERTY / QWERTY) | Tactile |
@@ -36,7 +36,7 @@ Les chapitres 9 à 15 (Phase 2, guerre spatiale) sont à venir. Histoire complè
 
 ## Tests
 ```bash
-npm test      # simulation : conventions de commandes, IA, missions, niveaux
+npm test      # simulation : conventions de commandes, IA, missions, niveaux, 15 chapitres, mode espace
 ```
 
 ## Licences des modèles

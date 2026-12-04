@@ -27,17 +27,17 @@ Warplane/
 │   └── convert_space.py    # OBJ → GLB (vaisseaux, stations spatiales)
 └── src/
     ├── main.js             # démarrage, menu, boucle de jeu
-    ├── story/campaign.js   # chapitres 1-8 : briefing, objectifs, radio, progression
+    ├── story/campaign.js   # chapitres 1-15 : briefing, objectifs, radio, progression
     ├── utils/math.js       # vecteurs, quaternions, RNG
     ├── sim/                # LOGIQUE (sans rendu)
     │   ├── aircraft.js     # modèle de vol, définition des avions
     │   ├── terrain.js      # îles (fonction de hauteur partagée)
-    │   ├── world.js        # entités, armes, IA, missions, niveaux
+    │   ├── world.js        # entités, armes, IA, missions, niveaux, mode espace
     │   └── campaign_sim.js # mise en place des chapitres, vagues, objectifs, radio
     ├── render/             # THREE.JS
     │   ├── view.js         # synchro sim → scène, caméras, effets
-    │   ├── scene.js        # ciel, océan, îles, nuages, météo
-    │   ├── assets.js       # chargement MiG / Corvid / bombe / canon
+    │   ├── scene.js        # ciel (skyboxes, étoiles, planète), océan, îles, nuages, thèmes
+    │   ├── assets.js       # chargement MiG / Corvid / bombe / canon / vaisseaux et stations
     │   ├── proc.js         # modèles procéduraux (ennemis, navires, bâtiments)
     │   └── effects.js      # explosions, fumée, traçantes
     ├── controls/input.js   # clavier, tactile, manette
@@ -55,7 +55,7 @@ Warplane/
 | 5 | Décollage/appontage, hangar étendu, pluie, LOD mobile | à faire |
 | 6 | Tests visuels navigateur, équilibrage, déploiement | à faire |
 | 7 | Campagne Phase 1 (chapitres 1-8, aliens, briefings, radio) | fait (non vérifié visuellement) |
-| 8 | Phase 2 spatiale (chapitres 9-15) | à faire |
+| 8 | Phase 2 spatiale (chapitres 9-15, thèmes orbit/hostile/nebula/homeworld, skyboxes, eau texturée) | fait (non vérifié visuellement) |
 
 ## 4. Conventions techniques
 - Repère : Y haut, avant = +Z, gauche du pilote = +X ; unités = mètres.
