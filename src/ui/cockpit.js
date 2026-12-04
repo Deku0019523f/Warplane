@@ -1,8 +1,12 @@
 // Habitacle de MiG-23 peint en canvas : peinture turquoise usée, verrière à joint caoutchouc, viseur ASP-17,
 // cadrans détaillés, interrupteurs et voyants. Dessiné une seule fois (module autonome, lancé au chargement).
 const TAU = Math.PI * 2;
+const BASE = new URL('../../assets/textures/', import.meta.url).href;
+const loadImg = (n) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = BASE + n; });
+// Faces de cadrans de la texture « priborA » (centre x, y, rayon en pixels de l'image 1024).
+const FACE = { speed: [905, 560, 100], alt: [912, 365, 96], mach: [580, 512, 84], vario: [703, 625, 76], aoa: [745, 945, 72], rpm: [305, 935, 72], temp: [718, 775, 76], fuel: [905, 945, 76], clock: [910, 745, 90], hsi: [520, 320, 118], radalt: [738, 285, 86], egt: [330, 215, 70], gauge2: [313, 360, 76] };
 
-export function drawCockpit(cv) {
+export function drawCockpit(cv, T = {}) {
   const W = (cv.width = 1920), H = (cv.height = 1080);
   const g = cv.getContext('2d');
   let seed = 1337; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -77,6 +81,16 @@ export function drawCockpit(cv) {
   paint(() => { g.beginPath(); g.moveTo(0, 650); g.lineTo(230, 650); g.lineTo(385, 835); g.lineTo(385, 1080); g.lineTo(0, 1080); g.closePath(); }, 650, 1080, { shadow: true, stops: DK });
   paint(() => { g.beginPath(); g.moveTo(W, 650); g.lineTo(W - 230, 650); g.lineTo(W - 385, 835); g.lineTo(W - 385, 1080); g.lineTo(W, 1080); g.closePath(); }, 650, 1080, { shadow: true, stops: DK });
 
+  // Détails réels des panneaux (texture panel2) et de la console gauche (levpan), fondus dans la peinture
+  if (T.panel2) {
+    for (const [x0, x1, flip] of [[0, 385, 0], [W - 385, W, 1]]) {
+      g.save(); g.beginPath(); g.moveTo(x0, 650); g.lineTo(x1, 650); g.lineTo(x1, 1080); g.lineTo(x0, 1080); g.closePath(); g.clip();
+      g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.55;
+      g.drawImage(T.panel2, flip ? 512 : 0, 0, 512, 1024, x0, 640, 385, 440); g.restore();
+    }
+  }
+  if (T.levpan) { g.save(); g.beginPath(); g.rect(0, 650, 385, 430); g.clip(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.7; g.drawImage(T.levpan, 0, 0, 1024, 512, 0, 650, 520, 430); g.restore(); }
+
   // viseur ASP-17 : capot noir, glace réflectrice, boîtier de sélection
   g.save();
   g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 24;
@@ -149,6 +163,15 @@ export function drawCockpit(cv) {
     g.save(); g.beginPath(); g.arc(cx, cy, fr, 0, TAU); g.clip();
     g.translate(cx, cy); g.rotate(0.1);
     const p = fr * 0.1;
+    if (T.gyro) {
+      const w = fr * 2.1, h = w * 4; g.drawImage(T.gyro, -w / 2, p - h / 2, w, h);
+      g.strokeStyle = '#fff'; g.lineWidth = fr * 0.02; g.beginPath(); g.moveTo(-fr, p); g.lineTo(fr, p); g.stroke(); g.restore();
+      g.save(); g.beginPath(); g.arc(cx, cy, fr, 0, TAU); g.clip();
+      g.fillStyle = rad(cx, cy, fr * 0.35, fr, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.6)']]); g.fillRect(cx - fr, cy - fr, fr * 2, fr * 2); g.restore();
+      g.save(); g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 4; g.shadowOffsetY = 2; g.strokeStyle = '#ffa420'; g.lineWidth = fr * 0.06; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(cx - fr * 0.5, cy); g.lineTo(cx - fr * 0.18, cy); g.lineTo(cx, cy + fr * 0.14); g.lineTo(cx + fr * 0.18, cy); g.lineTo(cx + fr * 0.5, cy); g.stroke(); g.restore();
+      return;
+    }
     g.fillStyle = lin(0, -fr * 1.5, 0, p, [[0, '#2a5c92'], [1, '#78acd8']]); g.fillRect(-fr * 2, -fr * 2, fr * 4, fr * 2 + p);
     g.fillStyle = lin(0, p, 0, fr * 1.5, [[0, '#8a5f38'], [1, '#3f2b19']]); g.fillRect(-fr * 2, p, fr * 4, fr * 2);
     g.strokeStyle = '#fff'; g.lineWidth = fr * 0.025; g.beginPath(); g.moveTo(-fr * 2, p); g.lineTo(fr * 2, p); g.stroke();
@@ -188,25 +211,34 @@ export function drawCockpit(cv) {
     g.fillStyle = rad(cx - fr * 0.3, cy - fr * 0.35, fr * 0.1, fr * 1.1, [[0, '#2a2f30'], [1, '#090b0c']]); g.beginPath(); g.arc(cx, cy, fr, 0, TAU); g.fill();
     g.strokeStyle = 'rgba(0,0,0,.9)'; g.lineWidth = r * 0.05; g.stroke();
     g.restore();
-    if (kind === 'adi') adi(cx, cy, fr); else if (kind === 'hsi') hsi(cx, cy, fr); else dial(cx, cy, fr, d);
+    const f = d.face && T.pribor && FACE[d.face];
+    if (kind === 'adi') adi(cx, cy, fr);
+    else if (f) {
+      g.save(); g.beginPath(); g.arc(cx, cy, fr, 0, TAU); g.clip();
+      g.drawImage(T.pribor, f[0] - f[2], f[1] - f[2], f[2] * 2, f[2] * 2, cx - fr, cy - fr, fr * 2, fr * 2); g.restore();
+      if (d.val != null) { const a = (((d.a0 ?? -135) + ((d.a1 ?? 135) - (d.a0 ?? -135)) * d.val) * Math.PI) / 180;
+        g.save(); g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 4; g.shadowOffsetX = 2; g.shadowOffsetY = 3; g.translate(cx, cy); g.rotate(a); g.fillStyle = '#f6f3e4';
+        g.beginPath(); g.moveTo(-fr * 0.03, fr * 0.16); g.lineTo(-fr * 0.02, -fr * 0.78); g.lineTo(0, -fr * 0.84); g.lineTo(fr * 0.02, -fr * 0.78); g.lineTo(fr * 0.03, fr * 0.16); g.fill(); g.restore();
+        g.fillStyle = rad(cx - fr * 0.03, cy - fr * 0.03, 0, fr * 0.13, [[0, '#a7aca7'], [1, '#262b2a']]); g.beginPath(); g.arc(cx, cy, fr * 0.09, 0, TAU); g.fill(); }
+    } else if (kind === 'hsi') hsi(cx, cy, fr); else dial(cx, cy, fr, d);
     glass(cx, cy, fr);
   }
   const R = { zones: [[0.82, 1, '#c93a2c']] };
   // groupe gauche
-  gauge(160, 800, 66, 'dial', { nums: ['0', '200', '400', '600', '800', '1000', '1200', '1400'], title: 'КМ/Ч', minor: 56, every: 7, val: 0.46, zones: [[0.86, 1, '#c93a2c']] });
+  gauge(160, 800, 66, 'dial', { nums: ['0', '200', '400', '600', '800', '1000', '1200', '1400'], title: 'КМ/Ч', minor: 56, every: 7, val: 0.46, face: 'speed', zones: [[0.86, 1, '#c93a2c']] });
   gauge(300, 945, 108, 'adi');
-  gauge(480, 850, 68, 'dial', { nums: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'], title: 'ВЫСОТА', minor: 50, every: 5, val: 0.28, val2: 0.62, a0: -150, a1: 150 });
-  gauge(565, 995, 60, 'dial', { nums: ['-30', '-20', '-10', '0', '10', '20', '30'], title: 'М/С', minor: 30, every: 5, val: 0.52, a0: -120, a1: 120 });
-  gauge(122, 985, 58, 'dial', { nums: ['0', '2', '4', '6', '8'], title: 'G', minor: 24, every: 3, val: 0.3, a0: -120, a1: 120, zones: [[0.8, 1, '#c93a2c']] });
+  gauge(480, 850, 68, 'dial', { nums: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'], title: 'ВЫСОТА', minor: 50, every: 5, val: 0.28, val2: 0.62, face: 'alt', a0: -150, a1: 150 });
+  gauge(565, 995, 60, 'dial', { nums: ['-30', '-20', '-10', '0', '10', '20', '30'], title: 'М/С', minor: 30, every: 5, val: 0.52, face: 'vario', a0: -120, a1: 120 });
+  gauge(122, 985, 58, 'dial', { nums: ['0', '2', '4', '6', '8'], title: 'G', minor: 24, every: 3, val: 0.3, face: 'aoa', a0: -120, a1: 120, zones: [[0.8, 1, '#c93a2c']] });
   // groupe droit
-  gauge(W - 160, 800, 66, 'dial', { nums: ['0', '20', '40', '60', '80', '100', '120'], title: '%', minor: 48, every: 4, val: 0.78, zones: [[0.88, 1, '#c93a2c']] });
-  gauge(W - 300, 945, 108, 'hsi');
-  gauge(W - 480, 850, 68, 'dial', { nums: ['4', '6', '8', '10', '12', '14'], title: '°C×100', minor: 40, every: 8, val: 0.55, zones: [[0.85, 1, '#c93a2c']] });
-  gauge(W - 565, 995, 60, 'dial', { nums: ['0', '1', '2', '3', '4'], title: 'КГ/СМ²', minor: 20, every: 5, val: 0.6, a0: -120, a1: 120, zones: [[0, 0.12, '#c93a2c'], [0.88, 1, '#c93a2c']] });
-  gauge(W - 122, 985, 58, 'dial', { nums: ['0', '1', '2', '3'], title: 'ТОПЛ', minor: 18, every: 6, val: 0.7, a0: -110, a1: 110, zones: [[0, 0.12, '#c93a2c']] });
+  gauge(W - 160, 800, 66, 'dial', { nums: ['0', '20', '40', '60', '80', '100', '120'], title: '%', minor: 48, every: 4, val: 0.78, face: 'rpm', zones: [[0.88, 1, '#c93a2c']] });
+  gauge(W - 300, 945, 108, 'hsi', { face: 'hsi', val: 0.72, a0: -180, a1: 180 });
+  gauge(W - 480, 850, 68, 'dial', { nums: ['4', '6', '8', '10', '12', '14'], title: '°C×100', minor: 40, every: 8, val: 0.55, face: 'temp', zones: [[0.85, 1, '#c93a2c']] });
+  gauge(W - 565, 995, 60, 'dial', { nums: ['0', '1', '2', '3', '4'], title: 'КГ/СМ²', minor: 20, every: 5, val: 0.6, face: 'fuel', a0: -120, a1: 120, zones: [[0, 0.12, '#c93a2c'], [0.88, 1, '#c93a2c']] });
+  gauge(W - 122, 985, 58, 'dial', { nums: ['0', '1', '2', '3'], title: 'ТОПЛ', minor: 18, every: 6, val: 0.7, face: 'clock', a0: -110, a1: 110, zones: [[0, 0.12, '#c93a2c']] });
   // petits cadrans centraux
-  gauge(700, 990, 54, 'dial', { nums: ['0', '5', '10', '15', '20'], title: 'ЗАКР', minor: 20, every: 5, val: 0.4, a0: -120, a1: 120 });
-  gauge(W - 700, 990, 54, 'dial', { nums: ['0', '5', '10', '15', '20'], title: 'ВРЕМЯ', minor: 20, every: 5, val: 0.15, a0: -120, a1: 120 });
+  gauge(700, 990, 54, 'dial', { nums: ['0', '5', '10', '15', '20'], title: 'ЗАКР', minor: 20, every: 5, val: 0.4, face: 'mach', a0: -120, a1: 120 });
+  gauge(W - 700, 990, 54, 'dial', { nums: ['0', '5', '10', '15', '20'], title: 'ВРЕМЯ', minor: 20, every: 5, val: 0.15, face: 'radalt', a0: -120, a1: 120 });
 
   // bandeau d'interrupteurs
   paint(() => rr(788, 950, 344, 96, 10), 950, 1046, { shadow: false, n: 600, sc: 60, stops: [[0, '#3e9c90'], [1, '#2a7a70']] });
@@ -221,6 +253,9 @@ export function drawCockpit(cv) {
   };
   for (let i = 0; i < 8; i++) { toggle(822 + i * 44, 1010, i !== 2 && i !== 5); label(String(i + 1), 822 + i * 44, 965, 14); }
 
+
+  // Détail de la console centrale (texture pribor) fondu sous le bandeau d'interrupteurs
+  if (T.pribor2) { g.save(); rr(788, 950, 344, 96, 10); g.clip(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.4; g.drawImage(T.pribor2, 0, 0, 1024, 300, 788, 950, 344, 96); g.restore(); }
 
   // bloc de voyants (gauche) et grille d'aération (droite)
   g.save(); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 10; rr(60, 668, 214, 96, 6); g.fillStyle = '#0a0d0e'; g.fill(); g.restore();
@@ -250,8 +285,27 @@ export function drawCockpit(cv) {
   g.fillStyle = lin(0, 0, W, H, [[0, 'rgba(255,238,190,.20)'], [0.45, 'rgba(255,255,255,0)'], [1, 'rgba(0,0,10,.34)']]); g.fillRect(0, 0, W, H);
   g.fillStyle = rad(W / 2, 520, 430, 1180, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.5)']]); g.fillRect(0, 0, W, H);
   for (let i = 0; i < 9000; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.05)'; g.fillRect(rnd() * W, rnd() * H, 1.4, 1.4); }
+  if (T.cink) { g.globalAlpha = 0.16; g.globalCompositeOperation = 'overlay'; g.fillStyle = g.createPattern(T.cink, 'repeat'); g.fillRect(0, 0, W, H); }
+  if (T.nosbel) { g.globalAlpha = 0.22; g.globalCompositeOperation = 'soft-light'; g.drawImage(T.nosbel, 0, 0, W, H); }
+  g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
 }
 
 const cv = typeof document !== 'undefined' && document.getElementById('cockpit-cv');
-if (cv) (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(() => drawCockpit(cv));
+if (cv) {
+  const go = async () => {
+    const names = ['priborA', 'gyro', 'panel2', 'levpan', 'cink', 'nosbel', 'pribor'];
+    const imgs = await Promise.all(names.map((n) => loadImg(n + '.jpg')));
+    const T = { pribor: imgs[0], gyro: imgs[1], panel2: imgs[2], levpan: imgs[3], cink: imgs[4], nosbel: imgs[5], pribor2: imgs[6] };
+    drawCockpit(cv, T);
+    // Réticule de viseur (texture opascetr : traits blancs sur noir) : la luminosité devient la transparence, teinte verte
+    const r = document.getElementById('reticle'), ret = await loadImg('opascetr.jpg');
+    if (r && ret) {
+      const c = document.createElement('canvas'); c.width = c.height = 768; const x = c.getContext('2d');
+      x.drawImage(ret, 0, 0, 768, 768); const d = x.getImageData(0, 0, 768, 768), a = d.data;
+      for (let i = 0; i < a.length; i += 4) { const l = Math.max(a[i], a[i + 1], a[i + 2]); a[i] = 130; a[i + 1] = 255; a[i + 2] = 150; a[i + 3] = l; }
+      x.putImageData(d, 0, 0); r.src = c.toDataURL('image/png');
+    }
+  };
+  (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(go);
+}
